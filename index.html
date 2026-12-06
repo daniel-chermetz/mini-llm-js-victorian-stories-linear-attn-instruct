@@ -999,7 +999,7 @@
             CONFIG_ROPE: false, // RoPE in softmax-attention layers; false for models trained with CUDA CONFIG_ROPE = false (e.g. the linear-attention models)
             CONFIG_VOCAB_V2: true, // Load victorianVocab_V2.json instead of victorianVocab.json
             contextLength: 1280, // L K/V slots; the token-index buffer has L + 1 slots (1281)
-            modelFile: 'big_model.bin', // Weights file (appended to ./model/ and CDN base)
+            modelFile: 'layers_18_dim_1024_attn_heads_16_iters_230k.bin', // Weights file (appended to ./model/ and CDN base)
         };
         globalThis.SEQUENCE_LENGTH = NetworkMeta.contextLength;
         globalThis.SHOW_MODEL_SELECTOR = false; // Set to true to show model selection modal on startup
