@@ -3,7 +3,7 @@
 
 Small language model trained on short stories in the genres of romance and Gothic suspense, premised on magical realism, and all in the style of 19th century Victorian Britain.
 
-Offering a no-install one click online browser based inference through WebGPU at:
+Offering a no-install one click online browser based inference through WebGPU at: 
 https://daniel-chermetz.github.io/mini-llm-js-victorian-stories-linear-attn-instruct/
 
 Upon loading the page, it would take two minutes or so for the model to stream to the browser's memory before it can be used.
