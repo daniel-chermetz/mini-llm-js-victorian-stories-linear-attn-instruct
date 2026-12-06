@@ -1151,10 +1151,12 @@ globalThis.initFastTransformerBuffers = function(ctx, dimensions, heads, L, ffnD
 		if (isLinearByTransformer[transformerIndex]) {
 			// Windows hold the raw V/K/Q projections of the last 4 tokens (slot 3 = current,
 			// channel * 4 + slot) for the short conv; the per-head state replaces the K/V caches.
+			// COPY_DST lets clearFastLinearAttentionStates zero both state and windows on fresh runs.
+			const clearableUsage = storageUsage | GPUBufferUsage.COPY_DST;
 			buffers.linear = {
-				valuesWindow: makeBuffer(dimensions * 4 * F),
-				keysWindow: makeBuffer(dimensions * 4 * F),
-				queriesWindow: makeBuffer(dimensions * 4 * F),
+				valuesWindow: makeBuffer(dimensions * 4 * F, clearableUsage),
+				keysWindow: makeBuffer(dimensions * 4 * F, clearableUsage),
+				queriesWindow: makeBuffer(dimensions * 4 * F, clearableUsage),
 				valuesConv: makeBuffer(dimensions * F),
 				keysConv: makeBuffer(dimensions * F),
 				queriesConv: makeBuffer(dimensions * F),
@@ -1163,7 +1165,7 @@ globalThis.initFastTransformerBuffers = function(ctx, dimensions, heads, L, ffnD
 				queriesL2: makeBuffer(dimensions * F),
 				alphaGates: makeBuffer(heads * F),
 				betaGates: makeBuffer(heads * F),
-				state: makeBuffer(heads * headDim * headDim * F, storageUsage | GPUBufferUsage.COPY_DST),
+				state: makeBuffer(heads * headDim * headDim * F, clearableUsage),
 			};
 		} else {
 			Object.assign(buffers, {
@@ -1196,6 +1198,22 @@ globalThis.initFastTransformerBuffers = function(ctx, dimensions, heads, L, ffnD
 	ctx.fastTokenReadbackCapacity = 5;
 	ctx.fastTokenReadbackBuffer = makeBuffer(
 		ctx.fastTokenReadbackCapacity * Uint32Array.BYTES_PER_ELEMENT,
+		GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
+	);
+
+	// Scratch + packed output buffers for the 2-stage parallel top-5 post-softmax shader (topK = 2..5).
+	// Each sequence slot packs 10 32-bit words: [idx0..idx4, bitcast<u32>(prob0..prob4)].
+	ctx.fastTopKNumBlocks = 64;
+	ctx.fastTopKSlotWords = 10;
+	ctx.fastTopKPartialVals = makeBuffer(ctx.fastTopKNumBlocks * 5 * F, GPUBufferUsage.STORAGE);
+	ctx.fastTopKPartialIdxs = makeBuffer(ctx.fastTopKNumBlocks * 5 * Uint32Array.BYTES_PER_ELEMENT, GPUBufferUsage.STORAGE);
+	ctx.fastTopKPartialStats = makeBuffer(ctx.fastTopKNumBlocks * 2 * F, GPUBufferUsage.STORAGE);
+	ctx.fastTopKBuffer = makeBuffer(
+		(L + 1) * ctx.fastTopKSlotWords * Uint32Array.BYTES_PER_ELEMENT,
+		GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC
+	);
+	ctx.fastTopKReadbackBuffer = makeBuffer(
+		ctx.fastTokenReadbackCapacity * ctx.fastTopKSlotWords * Uint32Array.BYTES_PER_ELEMENT,
 		GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
 	);
 
@@ -1246,6 +1264,23 @@ globalThis.initializeFastTokenIndices = function(ctx, tokenIndices) {
 	ctx.webgpuDevice.queue.writeBuffer(ctx.fastIndicesBuffer, 0, tokenIndices);
 };
 
+globalThis.writeFastTokenIndexSlice = function(ctx, startIndex, tokenIndicesSlice) {
+	if (!tokenIndicesSlice || tokenIndicesSlice.length === 0) {
+		return;
+	}
+	const byteOffset = startIndex * Uint32Array.BYTES_PER_ELEMENT;
+	if (startIndex < 0 || byteOffset + tokenIndicesSlice.byteLength > ctx.fastIndicesBuffer.size) {
+		throw new RangeError('Fast token index slice exceeds the L + 1 index buffer.');
+	}
+	ctx.webgpuDevice.queue.writeBuffer(
+		ctx.fastIndicesBuffer,
+		byteOffset,
+		tokenIndicesSlice.buffer,
+		tokenIndicesSlice.byteOffset,
+		tokenIndicesSlice.byteLength
+	);
+};
+
 globalThis.setFastInferencePosition = function(ctx, position) {
 	if (!Number.isInteger(position) || position < 0 || position >= ctx.fastSequenceLength) {
 		throw new RangeError(`Fast inference position ${position} is outside the K/V cache.`);
@@ -1278,6 +1313,56 @@ globalThis.readFastTokenIndexRange = async function(ctx, startIndex, count) {
 	const result = new Uint32Array(ctx.fastTokenReadbackBuffer.getMappedRange(0, byteSize).slice(0));
 	ctx.fastTokenReadbackBuffer.unmap();
 	return result;
+};
+
+// Single host round trip readback of packed top-5 indices + post-softmax scores for a batch,
+// slicing each token's returned predictions to `topK` (2..5).
+globalThis.readFastTopKRange = async function(ctx, startIndex, count, topK) {
+	if (startIndex < 0 || count < 0 || startIndex + count > ctx.fastSequenceLength + 1) {
+		throw new RangeError('Fast top-K readback range is outside the L + 1 buffer.');
+	}
+	if (count === 0) {
+		return { tokenIndices: new Uint32Array(), topKByToken: [] };
+	}
+	if (count > ctx.fastTokenReadbackCapacity) {
+		throw new RangeError(`Fast top-K readback supports at most ${ctx.fastTokenReadbackCapacity} tokens per batch.`);
+	}
+
+	const clampedK = Math.max(1, Math.min(5, topK | 0));
+	const slotBytes = ctx.fastTopKSlotWords * Uint32Array.BYTES_PER_ELEMENT;
+	const byteSize = count * slotBytes;
+	const encoder = ctx.webgpuDevice.createCommandEncoder();
+	encoder.copyBufferToBuffer(
+		ctx.fastTopKBuffer,
+		startIndex * slotBytes,
+		ctx.fastTopKReadbackBuffer,
+		0,
+		byteSize
+	);
+	ctx.webgpuDevice.queue.submit([encoder.finish()]);
+	await ctx.fastTopKReadbackBuffer.mapAsync(GPUMapMode.READ);
+	const copy = ctx.fastTopKReadbackBuffer.getMappedRange(0, byteSize).slice(0);
+	ctx.fastTopKReadbackBuffer.unmap();
+
+	const u32View = new Uint32Array(copy);
+	const f32View = new Float32Array(copy);
+	const tokenIndices = new Uint32Array(count);
+	const topKByToken = new Array(count);
+
+	for (let t = 0; t < count; t++) {
+		const base = t * ctx.fastTopKSlotWords;
+		tokenIndices[t] = u32View[base];
+		const entries = new Array(clampedK);
+		for (let k = 0; k < clampedK; k++) {
+			entries[k] = {
+				index: u32View[base + k],
+				probability: f32View[base + 5 + k],
+			};
+		}
+		topKByToken[t] = entries;
+	}
+
+	return { tokenIndices, topKByToken };
 };
 
 globalThis.executeFastSetInputTokenEmbeddings = function(ctx, tokenEmbeddingsBuffer, dimensions, shaderCode) {
@@ -1624,6 +1709,41 @@ globalThis.executeFastVocabMax = function(ctx, logitsBuffer, shaderCode) {
 	return { buffer: ctx.fastIndicesBuffer };
 };
 
+// 2-stage parallel GPU top-5 + online-softmax search (64 blocks x 64 threads -> 1 block x 64 threads).
+// Both dispatches run in the active compute pass with zero extra host round trips.
+globalThis.executeFastVocabTopK = function(ctx, logitsBuffer, stage1ShaderCode, stage2ShaderCode) {
+	const stage1Pipeline = getFastPipeline(ctx, 'fastVocabTopKStage1Pipeline', stage1ShaderCode);
+	const stage1BindGroup = ctx.webgpuDevice.createBindGroup({
+		layout: stage1Pipeline.getBindGroupLayout(0),
+		entries: [
+			{ binding: 0, resource: { buffer: logitsBuffer } },
+			{ binding: 1, resource: { buffer: ctx.fastTopKPartialVals } },
+			{ binding: 2, resource: { buffer: ctx.fastTopKPartialIdxs } },
+			{ binding: 3, resource: { buffer: ctx.fastTopKPartialStats } },
+		],
+	});
+	passEncoder.setPipeline(stage1Pipeline);
+	passEncoder.setBindGroup(0, stage1BindGroup);
+	passEncoder.dispatchWorkgroups(ctx.fastTopKNumBlocks);
+
+	const stage2Pipeline = getFastPipeline(ctx, 'fastVocabTopKStage2Pipeline', stage2ShaderCode);
+	const stage2BindGroup = ctx.webgpuDevice.createBindGroup({
+		layout: stage2Pipeline.getBindGroupLayout(0),
+		entries: [
+			{ binding: 0, resource: { buffer: ctx.fastTopKPartialVals } },
+			{ binding: 1, resource: { buffer: ctx.fastTopKPartialIdxs } },
+			{ binding: 2, resource: { buffer: ctx.fastTopKPartialStats } },
+			{ binding: 3, resource: fastPositionResource(ctx) },
+			{ binding: 4, resource: { buffer: ctx.fastIndicesBuffer } },
+			{ binding: 5, resource: { buffer: ctx.fastTopKBuffer } },
+		],
+	});
+	passEncoder.setPipeline(stage2Pipeline);
+	passEncoder.setBindGroup(0, stage2BindGroup);
+	passEncoder.dispatchWorkgroups(1);
+	return { buffer: ctx.fastIndicesBuffer, topKBuffer: ctx.fastTopKBuffer };
+};
+
 // Linear-attention layers (one token per step, see Transformer.applyLinearAttention).
 globalThis.uploadFastFloat32Buffer = function(ctx, flatData) {
 	const buffer = ctx.webgpuDevice.createBuffer({
@@ -1634,12 +1754,15 @@ globalThis.uploadFastFloat32Buffer = function(ctx, flatData) {
 	return { buffer };
 };
 
-// The state of every linear-attention layer starts from zero for each new sequence.
+// The state and short-conv windows of every linear-attention layer start from zero for each new sequence.
 globalThis.clearFastLinearAttentionStates = function(ctx) {
 	const encoder = ctx.webgpuDevice.createCommandEncoder();
 	for (const buffers of ctx.preBuffersByTransformer) {
 		if (buffers.linear) {
 			encoder.clearBuffer(buffers.linear.state);
+			encoder.clearBuffer(buffers.linear.valuesWindow);
+			encoder.clearBuffer(buffers.linear.keysWindow);
+			encoder.clearBuffer(buffers.linear.queriesWindow);
 		}
 	}
 	ctx.webgpuDevice.queue.submit([encoder.finish()]);

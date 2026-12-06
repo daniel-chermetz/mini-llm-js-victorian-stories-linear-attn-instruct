@@ -171,7 +171,10 @@
 
             .instruct-actions {
                 display: flex;
+                flex-wrap: wrap;
                 justify-content: center;
+                align-items: center;
+                gap: 14px;
                 margin: 4px 0 24px;
             }
             .instruct-continue-btn {
@@ -179,6 +182,8 @@
                 font-family: var(--font-family, inherit);
                 font-size: 1.05em;
                 font-weight: 600;
+                line-height: 1.25;
+                box-sizing: border-box;
                 color: #fff;
                 border: none;
                 border-radius: 12px;
@@ -191,10 +196,91 @@
                 transform: translateY(-1px);
                 box-shadow: var(--shadow-lg, 0 10px 15px rgba(0,0,0,0.1));
             }
+            .instruct-continue-btn:active:not(:disabled) {
+                transform: translateY(0);
+                box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.1));
+            }
+            .instruct-continue-btn:focus-visible {
+                outline: none;
+                box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.3), var(--shadow-md, 0 4px 6px rgba(0,0,0,0.1));
+            }
             .instruct-continue-btn:disabled {
                 opacity: 0.45;
                 cursor: not-allowed;
                 background: var(--secondary-color, #64748b);
+            }
+
+            .instruct-random-btn {
+                position: relative;
+                overflow: hidden;
+                isolation: isolate;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 9px;
+                padding: 12px 24px;
+                font-family: var(--font-family, inherit);
+                font-size: 1.05em;
+                font-weight: 600;
+                line-height: 1.25;
+                box-sizing: border-box;
+                color: var(--primary-dark, #4f46e5);
+                background: linear-gradient(135deg, #ffffff 0%, #eef2ff 100%);
+                border: 2px solid var(--primary-color, #6366f1);
+                border-radius: 12px;
+                cursor: pointer;
+                box-shadow: 0 2px 6px rgba(99, 102, 241, 0.14), var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.08));
+                transition: transform 0.15s ease, box-shadow 0.2s ease, color 0.16s ease, border-color 0.16s ease;
+            }
+            .instruct-random-btn::before {
+                content: '';
+                position: absolute;
+                inset: -1px;
+                background: linear-gradient(135deg, var(--primary-color, #6366f1) 0%, var(--primary-dark, #4f46e5) 100%);
+                opacity: 0;
+                transition: opacity 0.16s ease;
+                z-index: -1;
+            }
+            .instruct-random-btn:hover {
+                color: #fff;
+                border-color: var(--primary-dark, #4f46e5);
+                transform: translateY(-1px);
+                box-shadow: 0 8px 18px -4px rgba(79, 70, 229, 0.35), var(--shadow-md, 0 4px 6px rgba(0,0,0,0.1));
+            }
+            .instruct-random-btn:hover::before {
+                opacity: 1;
+            }
+            .instruct-random-btn:active {
+                transform: translateY(0) scale(0.98);
+                box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.1));
+            }
+            .instruct-random-btn:focus-visible {
+                outline: none;
+                box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.28), var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.1));
+            }
+            .instruct-random-icon {
+                flex-shrink: 0;
+                transition: transform 0.2s ease;
+            }
+            .instruct-random-btn:hover .instruct-random-icon {
+                transform: rotate(-12deg) scale(1.06);
+            }
+            .instruct-random-btn.is-rolling .instruct-random-icon {
+                animation: instructDiceRoll 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            @keyframes instructDiceRoll {
+                0%   { transform: rotate(0deg) scale(1); }
+                45%  { transform: rotate(200deg) scale(1.12); }
+                100% { transform: rotate(360deg) scale(1); }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .instruct-random-btn,
+                .instruct-random-btn::before,
+                .instruct-random-icon,
+                .instruct-random-btn.is-rolling .instruct-random-icon {
+                    animation: none;
+                    transition: none;
+                }
             }
         `;
         document.head.appendChild(style);
@@ -242,10 +328,14 @@
         state.chipsEl = chips;
         root.appendChild(chips);
 
-        // Continue button sits above the category grid so it's visible without
-        // scrolling. It stays disabled until at least one selection is made.
+        // Primary action bar sits above the category grid so it's visible without
+        // scrolling. "Continue" stays disabled until at least one selection is made.
         const actions = document.createElement('div');
         actions.className = 'instruct-actions';
+
+        actions.appendChild(buildRandomButton(3));
+        actions.appendChild(buildRandomButton(4));
+
         const continueBtn = document.createElement('button');
         continueBtn.type = 'button';
         continueBtn.className = 'instruct-continue-btn';
@@ -253,11 +343,7 @@
         continueBtn.addEventListener('click', onContinueClick);
         state.continueBtn = continueBtn;
         actions.appendChild(continueBtn);
-        const randomBtn = document.createElement('button');
-        randomBtn.type = 'button';
-        randomBtn.textContent = 'Random 3';
-        randomBtn.addEventListener('click', () => randomizeSelections(3));
-        actions.appendChild(randomBtn);
+
         root.appendChild(actions);
 
         const grid = document.createElement('div');
@@ -412,6 +498,75 @@
     }
 
     // --------------------------------------------------------------- helpers
+    function buildRandomButton(count) {
+        const randomBtn = document.createElement('button');
+        randomBtn.type = 'button';
+        randomBtn.className = 'instruct-random-btn';
+        randomBtn.title = count === OPTIMAL_SELECTIONS
+            ? `Pick ${count} random story categories (sweet spot)`
+            : `Pick ${count} random story categories`;
+        const dieIcon = createDieIcon(count);
+        const randomLabel = document.createElement('span');
+        randomLabel.textContent = `Random ${count}`;
+        randomBtn.appendChild(dieIcon);
+        randomBtn.appendChild(randomLabel);
+        randomBtn.addEventListener('click', () => {
+            randomBtn.classList.remove('is-rolling');
+            void randomBtn.offsetWidth;
+            randomBtn.classList.add('is-rolling');
+            randomizeSelections(count);
+        });
+        dieIcon.addEventListener('animationend', () => {
+            randomBtn.classList.remove('is-rolling');
+        });
+        return randomBtn;
+    }
+
+    function createDieIcon(pipCount) {
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('class', 'instruct-random-icon');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('width', '18');
+        svg.setAttribute('height', '18');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('aria-hidden', 'true');
+
+        const rect = document.createElementNS(svgNS, 'rect');
+        rect.setAttribute('x', '3');
+        rect.setAttribute('y', '3');
+        rect.setAttribute('width', '18');
+        rect.setAttribute('height', '18');
+        rect.setAttribute('rx', '4');
+        rect.setAttribute('stroke', 'currentColor');
+        rect.setAttribute('stroke-width', '2');
+        svg.appendChild(rect);
+
+        const pipLayouts = {
+            3: [
+                [8.25, 8.25],
+                [12, 12],
+                [15.75, 15.75],
+            ],
+            4: [
+                [8.5, 8.5],
+                [15.5, 8.5],
+                [8.5, 15.5],
+                [15.5, 15.5],
+            ],
+        };
+        const pips = pipLayouts[pipCount] || pipLayouts[3];
+        for (const [cx, cy] of pips) {
+            const dot = document.createElementNS(svgNS, 'circle');
+            dot.setAttribute('cx', String(cx));
+            dot.setAttribute('cy', String(cy));
+            dot.setAttribute('r', '1.4');
+            dot.setAttribute('fill', 'currentColor');
+            svg.appendChild(dot);
+        }
+        return svg;
+    }
+
     function slug(text) {
         return String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     }

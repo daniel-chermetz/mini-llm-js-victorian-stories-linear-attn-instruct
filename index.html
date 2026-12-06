@@ -377,32 +377,294 @@
             border-color: var(--primary-color);
             box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
         }
-        #generate-btn { 
+        #generate-btn,
+        #summary-generate-btn,
+        #reverse-generate-btn { 
             background: linear-gradient(135deg, var(--success-color) 0%, var(--success-dark) 100%);
             color: white; 
             padding: 14px 28px; 
             border: none; 
             border-radius: 10px; 
+            font-family: var(--font-family);
             font-size: 1.15em; 
             font-weight: 600;
+            line-height: 1.25;
+            box-sizing: border-box;
             cursor: pointer; 
-            transition: all 0.3s ease; 
-            align-self: flex-end;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease; 
             box-shadow: var(--shadow-md);
             letter-spacing: 0.01em;
         }
-        #generate-btn:hover { 
+        #generate-btn:hover:not(:disabled),
+        #summary-generate-btn:hover:not(:disabled),
+        #reverse-generate-btn:hover:not(:disabled) { 
             transform: translateY(-2px);
             box-shadow: var(--shadow-lg);
         }
-        #generate-btn:active {
+        #generate-btn:active:not(:disabled),
+        #summary-generate-btn:active:not(:disabled),
+        #reverse-generate-btn:active:not(:disabled) {
             transform: translateY(0);
             box-shadow: var(--shadow-sm);
         }
-        #generate-btn:disabled { 
+        #generate-btn:focus-visible,
+        #summary-generate-btn:focus-visible,
+        #reverse-generate-btn:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.3), var(--shadow-md);
+        }
+        #generate-btn:disabled,
+        #summary-generate-btn:disabled,
+        #reverse-generate-btn:disabled { 
             background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%);
             cursor: not-allowed;
             transform: none;
+            opacity: 0.7;
+        }
+        #summary-generate-btn.is-stopping,
+        #reverse-generate-btn.is-stopping {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        }
+        #summary-generate-btn.is-stopping:focus-visible,
+        #reverse-generate-btn.is-stopping:focus-visible {
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.3), var(--shadow-md);
+        }
+
+        /* --- Inference & Summarize Action Bars --- */
+        .inference-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 18px;
+        }
+        .inference-action-buttons {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-left: auto;
+        }
+        .token-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 13px;
+            border-radius: 999px;
+            font-size: 0.86em;
+            font-weight: 600;
+            color: var(--text-muted);
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border: 1px solid var(--border-color);
+            transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+        }
+        .token-status-pill.is-ready,
+        .token-status-pill.is-complete {
+            color: var(--success-dark);
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+            border-color: rgba(16, 185, 129, 0.35);
+        }
+        .token-status-pill.is-active {
+            color: var(--primary-dark);
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+            border-color: rgba(99, 102, 241, 0.35);
+        }
+
+        .secondary-action-btn {
+            position: relative;
+            overflow: hidden;
+            isolation: isolate;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 22px;
+            font-family: var(--font-family);
+            font-size: 1.15em;
+            font-weight: 600;
+            line-height: 1.25;
+            box-sizing: border-box;
+            color: var(--primary-dark);
+            background: linear-gradient(135deg, #ffffff 0%, #eef2ff 100%);
+            border: 2px solid var(--primary-color);
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(99, 102, 241, 0.14), var(--shadow-sm);
+            transition: transform 0.15s ease, box-shadow 0.2s ease, color 0.16s ease, border-color 0.16s ease, opacity 0.2s ease;
+        }
+        .secondary-action-btn::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            opacity: 0;
+            transition: opacity 0.16s ease;
+            z-index: -1;
+        }
+        .secondary-action-btn:hover:not(:disabled) {
+            color: #fff;
+            border-color: var(--primary-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 18px -4px rgba(79, 70, 229, 0.35), var(--shadow-md);
+        }
+        .secondary-action-btn:hover:not(:disabled)::before {
+            opacity: 1;
+        }
+        .secondary-action-btn:active:not(:disabled) {
+            transform: translateY(0) scale(0.98);
+            box-shadow: var(--shadow-sm);
+        }
+        .secondary-action-btn:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.28), var(--shadow-sm);
+        }
+        .secondary-action-btn:disabled {
+            color: var(--secondary-color);
+            background: #f8fafc;
+            border-color: var(--border-color);
+            box-shadow: none;
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+        .secondary-action-btn .btn-icon {
+            flex-shrink: 0;
+        }
+
+        /* --- Step 4: Summarize Section --- */
+        .summarize-section {
+            margin-bottom: 10px;
+            padding-bottom: 25px;
+        }
+        .summary-meta-group {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .summary-meta-pill {
+            font-size: 0.85em;
+            font-weight: 500;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+        }
+        .summary-panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+        .summary-panel-header h3 {
+            margin: 0;
+        }
+        .summary-clip-note {
+            font-size: 0.82em;
+            font-weight: 600;
+            color: var(--primary-dark);
+            background: #eef2ff;
+            border: 1px solid rgba(99, 102, 241, 0.25);
+            border-radius: 999px;
+            padding: 4px 11px;
+        }
+        .summary-context-display {
+            background: linear-gradient(135deg, #fefefe 0%, #f8fafc 100%);
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px 18px;
+            max-height: 220px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            line-height: 1.7;
+            color: var(--text-color);
+            font-family: var(--font-mono);
+            font-size: 0.9em;
+            box-shadow: var(--shadow-sm);
+        }
+        .summary-instruct-token {
+            color: var(--primary-dark);
+            font-weight: 700;
+            background: rgba(99, 102, 241, 0.1);
+            border-radius: 4px;
+            padding: 1px 4px;
+        }
+        .instruct-prompt-highlight {
+            -webkit-box-decoration-break: clone;
+            box-decoration-break: clone;
+            padding: 2px 6px;
+        }
+        .instruct-body-text {
+            color: var(--text-muted);
+            font-style: italic;
+        }
+        .summary-output-area {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            min-height: 140px;
+            white-space: pre-wrap;
+            line-height: 1.8;
+            color: var(--text-color);
+            font-family: var(--font-mono);
+            font-size: 0.95em;
+            box-shadow: var(--shadow-sm);
+            position: relative;
+        }
+        .summary-output-area.is-placeholder {
+            color: var(--text-muted);
+            font-family: var(--font-family);
+            font-style: italic;
+        }
+        .summary-cursor {
+            display: inline-block;
+            width: 2px;
+            height: 1.1em;
+            background: var(--primary-color);
+            margin-left: 2px;
+            vertical-align: text-bottom;
+            animation: summaryBlink 0.9s steps(2, start) infinite;
+        }
+        @keyframes summaryBlink {
+            to { opacity: 0; }
+        }
+        .copy-summary-btn {
+            padding: 6px 14px;
+            font-family: var(--font-family);
+            font-size: 0.85em;
+            font-weight: 600;
+            color: var(--primary-dark);
+            background: #fff;
+            border: 1.5px solid var(--border-color);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+        }
+        .copy-summary-btn:hover:not(:disabled) {
+            border-color: var(--primary-color);
+            background: #eef2ff;
+        }
+        .copy-summary-btn.is-copied {
+            color: var(--success-dark);
+            border-color: var(--success-color);
+            background: #ecfdf5;
+        }
+        .copy-summary-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .secondary-action-btn,
+            .secondary-action-btn::before,
+            #generate-btn,
+            #summary-generate-btn,
+            #reverse-generate-btn,
+            .summary-cursor {
+                animation: none;
+                transition: none;
+            }
         }
         #output-area { 
             background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
@@ -421,20 +683,38 @@
         
         /* --- Token Interaction Styles --- */
         .token {
-            cursor: pointer;
+            cursor: default;
             padding: 2px 0;
-            transition: all 0.2s ease;
+            transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
             position: relative;
             display: inline;
-            border-radius: 3px;
+            border-radius: 4px;
         }
-        .token:hover {
-            background-color: rgba(99, 102, 241, 0.1);
-            padding: 2px 4px;
+        .token.is-editable {
+            cursor: pointer;
+        }
+        .token.is-editable:hover {
+            background-color: rgba(99, 102, 241, 0.12);
         }
         .token.selected {
-            background-color: rgba(99, 102, 241, 0.2);
+            background-color: rgba(99, 102, 241, 0.22);
             font-weight: 600;
+        }
+        .token.token-replaced {
+            color: var(--primary-dark);
+            font-weight: 700;
+            background-color: rgba(99, 102, 241, 0.16);
+            border-bottom: 2px solid var(--primary-color);
+            padding: 1px 4px;
+        }
+        .token.token-replaced-committed {
+            color: var(--primary-dark);
+            font-weight: 600;
+            background-color: rgba(99, 102, 241, 0.08);
+            padding: 1px 2px;
+        }
+        .token.token-after-replacement {
+            opacity: 0.45;
         }
         
         /* --- Token Tooltip --- */
@@ -532,6 +812,29 @@
             background: white;
             color: var(--primary-color);
         }
+        .token-option.is-current {
+            border-color: var(--primary-color);
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+        }
+        .token-option.is-current .token-value {
+            color: var(--primary-dark);
+        }
+        .token-option.is-current:hover .token-value {
+            color: white;
+        }
+        .token-option-tag {
+            font-size: 0.72em;
+            font-weight: 600;
+            margin-left: 6px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(99, 102, 241, 0.14);
+            color: var(--primary-dark);
+        }
+        .token-option:hover .token-option-tag {
+            background: rgba(255, 255, 255, 0.22);
+            color: white;
+        }
         
         /* Special styling for actual token option in teacher mode */
         .actual-token-option:hover .token-probability {
@@ -560,7 +863,9 @@
         .show-probabilities-control {
             display: flex;
             align-items: center;
-            gap: 8px;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px 16px;
             margin-bottom: 15px;
             padding: 12px 15px;
             background: linear-gradient(135deg, #fefefe 0%, #f8fafc 100%);
@@ -569,6 +874,80 @@
             font-size: 0.9em;
             font-weight: 500;
             color: var(--text-color);
+        }
+        .show-probabilities-left {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .topk-selector {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.88em;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+        .topk-selector-label {
+            white-space: nowrap;
+        }
+        .topk-segmented {
+            display: inline-flex;
+            align-items: center;
+            background: #f1f5f9;
+            border: 1.5px solid var(--border-color);
+            border-radius: 8px;
+            padding: 2px;
+            gap: 2px;
+        }
+        .topk-option-btn {
+            min-width: 28px;
+            height: 26px;
+            padding: 0 7px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            font-size: 0.9em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .topk-option-btn:hover:not(.is-selected) {
+            background: rgba(99, 102, 241, 0.1);
+            color: var(--primary-dark);
+        }
+        .topk-option-btn.is-selected {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            color: #ffffff;
+            box-shadow: var(--shadow-sm);
+        }
+        .topk-option-btn:focus-visible {
+            outline: 2px solid var(--primary-color);
+            outline-offset: 1px;
+        }
+        .topk-mode-badge {
+            font-size: 0.78em;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 999px;
+            color: var(--text-muted);
+            background: #f1f5f9;
+            border: 1px solid var(--border-color);
+            white-space: nowrap;
+        }
+        .topk-mode-badge.is-softmax {
+            color: var(--primary-dark);
+            background: #eef2ff;
+            border-color: rgba(99, 102, 241, 0.3);
+        }
+        .summary-panel-actions {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
         }
         
         .show-probabilities-control input[type="checkbox"] {
@@ -599,7 +978,46 @@
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 15px;
+            gap: 12px 15px;
+        }
+        .step-nav-links {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .step-nav-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.88em;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+        }
+        .step-nav-link.is-back {
+            color: var(--primary-color);
+            background: #ffffff;
+            border: 1.5px solid var(--border-color);
+        }
+        .step-nav-link.is-back:hover {
+            color: var(--primary-dark);
+            border-color: var(--primary-light);
+            background: #f8fafc;
+        }
+        .step-nav-link.is-forward {
+            color: var(--primary-dark);
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+            border: 1.5px solid rgba(99, 102, 241, 0.32);
+        }
+        .step-nav-link.is-forward:hover {
+            color: #ffffff;
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border-color: var(--primary-dark);
+            transform: translateY(-1px);
         }
         .context-options label {
             display: flex;
@@ -641,7 +1059,8 @@
             background-clip: text;
         }
 
-        #reset-flow-btn {
+        #reset-flow-btn,
+        .reset-flow-link {
             display: block;
             text-align: center;
             margin-top: 25px;
@@ -653,7 +1072,8 @@
             padding: 10px;
             border-radius: 8px;
         }
-        #reset-flow-btn:hover {
+        #reset-flow-btn:hover,
+        .reset-flow-link:hover {
             color: var(--primary-color);
             background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
         }
@@ -818,8 +1238,8 @@
         </div>
 
         <!-- Section 2: Story Loading -->
-        <!-- Task choice: story writing uses the prompt-builder below; the other tasks build their own instruct. -->
-        <div id="task-choice-section" class="config-section">
+        <!-- Task choice: hidden unless ?debug (e.g. ?debug=1) is present in the URL. -->
+        <div id="task-choice-section" class="config-section hidden">
             <label>Task:
                 <select id="task-select">
                     <option value="story">Story writing</option>
@@ -923,6 +1343,10 @@
                             <span class="current-selection" id="current-selection-text">Teacher Forced Mode</span>
                             <a class="modify-selection-link" id="modify-selection-link">Modify Selection</a>
                         </div>
+                        <div id="step3-forward-nav" class="step-nav-links hidden">
+                            <a class="step-nav-link is-forward hidden" id="step3-to-step4-link" title="Return to your preserved Step 4 summary">Step 4: Summarize &rarr;</a>
+                            <a class="step-nav-link is-forward hidden" id="step3-to-step5-link" title="Return to your preserved Step 5 story">Step 5: Write from Summary &rarr;</a>
+                        </div>
                         <!-- TEMPORARILY HIDDEN: Edit context checkbox -->
                         <label class="hidden">
                             <input type="checkbox" id="edit-context-checkbox">
@@ -936,23 +1360,162 @@
                     <div id="story-context-display" contenteditable="false">Please load a story to begin...</div>
                 </div>
                 
-                <div style="display: flex; justify-content: flex-end; align-items: center; margin-top: 15px;">
-                    <button id="generate-btn">Generate</button>
-                    <div id="loader" class="loader hidden"></div>
+                <div class="inference-actions">
+                    <div id="summarize-token-status" class="token-status-pill">0 / 500 tokens to summarize</div>
+                    <div class="inference-action-buttons">
+                        <button type="button" id="summarize-btn" class="secondary-action-btn" disabled title="Generate at least 500 tokens to enable summarizing">
+                            <svg class="btn-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                                <path d="M4 6h16M4 11h16M4 16h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                <path d="M18.5 14.5l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1 1-2.2z" fill="currentColor"/>
+                            </svg>
+                            <span id="summarize-btn-label">Summarize</span>
+                        </button>
+                        <button type="button" id="generate-btn">Generate</button>
+                        <div id="loader" class="loader hidden"></div>
+                    </div>
                 </div>
 
-                <h3>Model Output:</h3>
+                <div class="summary-panel-header">
+                    <h3>Model Output:</h3>
+                    <button type="button" id="copy-story-btn" class="copy-summary-btn" disabled>Copy Story</button>
+                </div>
                 <div class="show-probabilities-control">
-                    <input type="checkbox" id="show-probabilities-checkbox">
-                    <label for="show-probabilities-checkbox">Show token probabilities</label>
-                    <span id="show-rank-control" class="hidden" style="margin-left: 20px;">
-                        <input type="checkbox" id="show-rank-checkbox">
-                        <label for="show-rank-checkbox">Show token rank</label>
-                    </span>
+                    <div class="show-probabilities-left">
+                        <input type="checkbox" id="show-probabilities-checkbox">
+                        <label for="show-probabilities-checkbox">Show token probabilities</label>
+                        <span id="show-rank-control" class="hidden" style="margin-left: 12px;">
+                            <input type="checkbox" id="show-rank-checkbox">
+                            <label for="show-rank-checkbox">Show token rank</label>
+                        </span>
+                    </div>
+                    <div class="topk-selector" title="1 uses the fastest argmax kernel; 2–5 runs the parallel GPU top-5 softmax search and returns the top N tokens and scores">
+                        <span class="topk-selector-label">Top tokens:</span>
+                        <div class="topk-segmented" role="group" aria-label="Number of top tokens to return">
+                            <button type="button" class="topk-option-btn is-selected" data-topk="1" aria-pressed="true">1</button>
+                            <button type="button" class="topk-option-btn" data-topk="2" aria-pressed="false">2</button>
+                            <button type="button" class="topk-option-btn" data-topk="3" aria-pressed="false">3</button>
+                            <button type="button" class="topk-option-btn" data-topk="4" aria-pressed="false">4</button>
+                            <button type="button" class="topk-option-btn" data-topk="5" aria-pressed="false">5</button>
+                        </div>
+                        <span class="topk-mode-badge">Fastest</span>
+                    </div>
                 </div>
                 <div id="output-area">The model's response will appear here.</div>
 
                 <a id="reset-flow-btn">Select a New Story</a>
+            </div>
+        </div>
+
+        <!-- Section 5: Step 4 - Summarize (Initially Hidden) -->
+        <div id="summarize-section" class="summarize-section hidden">
+            <h2>Step 4: Summarize</h2>
+            <div id="summarize-area">
+                <div class="context-options">
+                    <div class="context-options-row">
+                        <div class="summary-meta-group">
+                            <span class="current-selection">Summary Prompt</span>
+                            <span id="summary-context-stats" class="summary-meta-pill"></span>
+                        </div>
+                        <div class="step-nav-links">
+                            <a class="step-nav-link is-back" id="back-to-generate-link">&larr; Step 3: Generate</a>
+                            <a class="step-nav-link is-forward hidden" id="step4-to-step5-link" title="Return to your preserved Step 5 story">Step 5: Write from Summary &rarr;</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="summary-panel-header">
+                    <h3>Story Context (Summary Instruct Format):</h3>
+                    <span id="summary-clip-note" class="summary-clip-note hidden"></span>
+                </div>
+                <div id="summary-context-display" class="summary-context-display"></div>
+
+                <div class="inference-actions">
+                    <div id="summary-progress-status" class="token-status-pill">0 / 300 summary tokens (200+ for Step 5)</div>
+                    <div class="inference-action-buttons">
+                        <button type="button" id="write-from-summary-btn" class="secondary-action-btn" disabled title="Generate at least 200 summary tokens to write a story from it">
+                            <svg class="btn-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                                <path d="M12 20h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <span id="write-from-summary-btn-label">Write from Summary</span>
+                        </button>
+                        <button type="button" id="summary-generate-btn">Generate Summary</button>
+                        <div id="summary-loader" class="loader hidden"></div>
+                    </div>
+                </div>
+
+                <div class="summary-panel-header">
+                    <h3>Generated Summary:</h3>
+                    <div class="summary-panel-actions">
+                        <div class="topk-selector" title="1 uses the fastest argmax kernel; 2–5 runs the parallel GPU top-5 softmax search and returns the top N tokens and scores">
+                            <span class="topk-selector-label">Top tokens:</span>
+                            <div class="topk-segmented" role="group" aria-label="Number of top tokens to return">
+                                <button type="button" class="topk-option-btn is-selected" data-topk="1" aria-pressed="true">1</button>
+                                <button type="button" class="topk-option-btn" data-topk="2" aria-pressed="false">2</button>
+                                <button type="button" class="topk-option-btn" data-topk="3" aria-pressed="false">3</button>
+                                <button type="button" class="topk-option-btn" data-topk="4" aria-pressed="false">4</button>
+                                <button type="button" class="topk-option-btn" data-topk="5" aria-pressed="false">5</button>
+                            </div>
+                        </div>
+                        <button type="button" id="copy-summary-btn" class="copy-summary-btn" disabled>Copy Summary</button>
+                    </div>
+                </div>
+                <div id="summary-output-area" class="summary-output-area is-placeholder">Click "Generate Summary" to summarize the story above (automatically stops at 300 tokens).</div>
+
+                <a id="summary-reset-flow-btn" class="reset-flow-link">Select a New Story</a>
+            </div>
+        </div>
+
+        <!-- Section 6: Step 5 - Write from Summary (Initially Hidden) -->
+        <div id="reverse-summary-section" class="summarize-section hidden">
+            <h2>Step 5: Write from Summary</h2>
+            <div id="reverse-summary-area">
+                <div class="context-options">
+                    <div class="context-options-row">
+                        <div class="summary-meta-group">
+                            <span class="current-selection">Reverse Summary Prompt</span>
+                            <span id="reverse-context-stats" class="summary-meta-pill"></span>
+                        </div>
+                        <div class="step-nav-links">
+                            <a class="step-nav-link is-back" id="step5-to-step3-link">&larr; Step 3: Generate</a>
+                            <a class="step-nav-link is-back" id="back-to-summarize-link">&larr; Step 4: Summarize</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="summary-panel-header">
+                    <h3>Summary Context (Reverse Summary Instruct Format):</h3>
+                    <span id="reverse-clip-note" class="summary-clip-note hidden"></span>
+                </div>
+                <div id="reverse-context-display" class="summary-context-display"></div>
+
+                <div class="inference-actions">
+                    <div id="reverse-progress-status" class="token-status-pill">0 tokens generated</div>
+                    <div class="inference-action-buttons">
+                        <button type="button" id="reverse-generate-btn">Generate Story</button>
+                        <div id="reverse-loader" class="loader hidden"></div>
+                    </div>
+                </div>
+
+                <div class="summary-panel-header">
+                    <h3>Generated Story:</h3>
+                    <div class="summary-panel-actions">
+                        <div class="topk-selector" title="1 uses the fastest argmax kernel; 2–5 runs the parallel GPU top-5 softmax search and returns the top N tokens and scores">
+                            <span class="topk-selector-label">Top tokens:</span>
+                            <div class="topk-segmented" role="group" aria-label="Number of top tokens to return">
+                                <button type="button" class="topk-option-btn is-selected" data-topk="1" aria-pressed="true">1</button>
+                                <button type="button" class="topk-option-btn" data-topk="2" aria-pressed="false">2</button>
+                                <button type="button" class="topk-option-btn" data-topk="3" aria-pressed="false">3</button>
+                                <button type="button" class="topk-option-btn" data-topk="4" aria-pressed="false">4</button>
+                                <button type="button" class="topk-option-btn" data-topk="5" aria-pressed="false">5</button>
+                            </div>
+                        </div>
+                        <button type="button" id="copy-reverse-story-btn" class="copy-summary-btn" disabled>Copy Story</button>
+                    </div>
+                </div>
+                <div id="reverse-output-area" class="summary-output-area is-placeholder">Click "Generate Story" to write a new story from the summary above.</div>
+
+                <a id="reverse-reset-flow-btn" class="reset-flow-link">Select a New Story</a>
             </div>
         </div>
     </div>
@@ -975,6 +1538,82 @@
         let tooltipHideTimeout = null; // Track the hide delay tooltip
         let isGenerating = false; // Track if generation is in progress
         let shouldStopGeneration = false; // Flag to stop generation
+        let activeGenerationPromise = null; // Resolves when active Step 3 generation loop finishes
+        let isPreparingSummary = false; // Guard while stopping Step 3 before opening Step 4
+
+        // Step 4 (Summarize) constants and state
+        const SUMMARIZE_MIN_TOKENS = 500;
+        const SUMMARIZE_MAX_STORY_TOKENS = 900;
+        const SUMMARY_MAX_NEW_TOKENS = 300;
+        const SUMMARY_INSTRUCT_HEAD = ['[', ' su', '>', ' '];
+        const SUMMARY_INSTRUCT_TAIL = [']', '\n', '\n'];
+        let summarySourceTokenCount = 0;
+        let summaryClippedStoryTokens = [];
+        let summaryPromptTokens = [];
+        let summaryGeneratedTokens = [];
+        let isSummaryGenerating = false;
+        let shouldStopSummaryGeneration = false;
+        let activeSummaryGenerationPromise = null;
+        let isPreparingReverseSummary = false; // Guard while stopping Step 4 before opening Step 5
+
+        // Step 5 (Write from Summary) constants and state
+        const REVERSE_SUMMARY_MIN_TOKENS = 200;
+        const REVERSE_SUMMARY_MAX_TOKENS = 300;
+        const REVERSE_SUMMARY_INSTRUCT_HEAD = ['[', ' r', ' su', '>', ' '];
+        const REVERSE_SUMMARY_INSTRUCT_TAIL = [']', '\n', '\n'];
+        let reverseSourceTokenCount = 0;
+        let reverseClippedSummaryTokens = [];
+        let reversePromptTokens = [];
+        let reverseGeneratedTokens = [];
+        let isReverseGenerating = false;
+        let shouldStopReverseGeneration = false;
+        let activeReverseGenerationPromise = null;
+
+        // Top-K decoding selection (1 = fast argmax shader; 2..5 = parallel GPU top-5 post-softmax shader)
+        let selectedTopK = 1;
+
+        function setSelectedTopK(k) {
+            const parsed = Math.floor(Number(k));
+            selectedTopK = Number.isFinite(parsed) ? Math.max(1, Math.min(5, parsed)) : 1;
+            $('.topk-option-btn').each(function() {
+                const isSelected = Number($(this).attr('data-topk')) === selectedTopK;
+                $(this).toggleClass('is-selected', isSelected).attr('aria-pressed', String(isSelected));
+            });
+            $('.topk-mode-badge')
+                .text(selectedTopK === 1 ? 'Fastest' : `Top-${selectedTopK} softmax`)
+                .toggleClass('is-softmax', selectedTopK > 1);
+            if (globalThis.lmNetwork && typeof lmNetwork.setTopK === 'function') {
+                lmNetwork.setTopK(selectedTopK);
+            }
+        }
+
+        $(document).on('click', '.topk-option-btn', function() {
+            setSelectedTopK($(this).attr('data-topk'));
+        });
+
+        function formatTopPredictionsFromIndices(topKEntries) {
+            if (!topKEntries || !topKEntries.length) return [];
+            return topKEntries.map(({ index, probability }) => ({
+                token: globalThis.vocab[index],
+                probability,
+            }));
+        }
+
+        // Single pending token replacement per step (null when none staged).
+        // Replacing a second token resets the previous pending edit back to its original value.
+        const pendingTokenEdits = {
+            step3: null,
+            step4: null,
+            step5: null,
+        };
+
+        // Downstream preservation revision counters:
+        //   Step 4 stays valid while step4SourceRevision === step3Revision (and has summary tokens).
+        //   Step 5 stays valid while Step 4 is valid and step5SourceRevision === step4Revision (and has story tokens).
+        let step3Revision = 0;
+        let step4SourceRevision = -1;
+        let step4Revision = 0;
+        let step5SourceRevision = -1;
         
         // Free inference state (for token replacement and regeneration)
         let freeInferenceContextTokens = []; // Original context tokens
@@ -1051,9 +1690,48 @@
 
         const $storyContextDisplay = $('#story-context-display');
         const $generateBtn = $('#generate-btn');
+        const $summarizeBtn = $('#summarize-btn');
+        const $summarizeBtnLabel = $('#summarize-btn-label');
+        const $summarizeTokenStatus = $('#summarize-token-status');
+        const $copyStoryBtn = $('#copy-story-btn');
         const $outputArea = $('#output-area');
         const $loader = $('#loader');
         const $resetFlowBtn = $('#reset-flow-btn');
+
+        // Step 3 forward navigation links (shown when Step 4 / Step 5 outputs are preserved)
+        const $step3ForwardNav = $('#step3-forward-nav');
+        const $step3ToStep4Link = $('#step3-to-step4-link');
+        const $step3ToStep5Link = $('#step3-to-step5-link');
+
+        // Step 4: Summarize DOM references
+        const $summarizeSection = $('#summarize-section');
+        const $backToGenerateLink = $('#back-to-generate-link');
+        const $step4ToStep5Link = $('#step4-to-step5-link');
+        const $summaryContextStats = $('#summary-context-stats');
+        const $summaryClipNote = $('#summary-clip-note');
+        const $summaryContextDisplay = $('#summary-context-display');
+        const $summaryProgressStatus = $('#summary-progress-status');
+        const $writeFromSummaryBtn = $('#write-from-summary-btn');
+        const $writeFromSummaryBtnLabel = $('#write-from-summary-btn-label');
+        const $summaryGenerateBtn = $('#summary-generate-btn');
+        const $summaryLoader = $('#summary-loader');
+        const $copySummaryBtn = $('#copy-summary-btn');
+        const $summaryOutputArea = $('#summary-output-area');
+        const $summaryResetFlowBtn = $('#summary-reset-flow-btn');
+
+        // Step 5: Write from Summary DOM references
+        const $reverseSummarySection = $('#reverse-summary-section');
+        const $step5ToStep3Link = $('#step5-to-step3-link');
+        const $backToSummarizeLink = $('#back-to-summarize-link');
+        const $reverseContextStats = $('#reverse-context-stats');
+        const $reverseClipNote = $('#reverse-clip-note');
+        const $reverseContextDisplay = $('#reverse-context-display');
+        const $reverseProgressStatus = $('#reverse-progress-status');
+        const $reverseGenerateBtn = $('#reverse-generate-btn');
+        const $reverseLoader = $('#reverse-loader');
+        const $copyReverseStoryBtn = $('#copy-reverse-story-btn');
+        const $reverseOutputArea = $('#reverse-output-area');
+        const $reverseResetFlowBtn = $('#reverse-reset-flow-btn');
 
         // Hide the original "Story Context" panel unless the debug flag is enabled.
         // The story context text remains in the DOM so generation still reads it correctly.
@@ -2046,8 +2724,10 @@
         // --- UI Flow & Event Handlers ---
 
         function setupInferenceUI() {
-            // Hide selection, show inference area
+            // Hide selection, Step 4, and Step 5, show inference area
             $modeSelectionSection.addClass('hidden');
+            $summarizeSection.addClass('hidden');
+            $reverseSummarySection.addClass('hidden');
             $inferenceSection.removeClass('hidden');
             
             // Update story ID display if a story was loaded
@@ -2123,7 +2803,12 @@
 
             // Preview the story-so-far (the context fed to the model) in the output
             // area before generation. The original "Story Context" panel stays hidden.
-            $outputArea.text(contextText && contextText.length ? contextText : "The model's response will appear here.");
+            if (isInstructMode && contextTokens && contextTokens.length) {
+                $outputArea.empty();
+                appendInstructContext($outputArea, contextTokens);
+            } else {
+                $outputArea.text(contextText && contextText.length ? contextText : "The model's response will appear here.");
+            }
             
             // Configure UI based on whether user came from "from scratch"
             if (isFromScratch) {
@@ -2149,6 +2834,9 @@
                 $showRankControl.addClass('hidden');
                 $showRankCheckbox.prop('checked', false);
             }
+
+            updateStep3GenerateLabel();
+            updateSummarizeButtonState();
         }
         
         function updateSelectionText() {
@@ -2178,11 +2866,17 @@
             generatedTokens = [];
             freeInferenceContextTokens = [];
             freeInferenceNumContextTokens = 0;
+            pendingTokenEdits.step3 = null;
+            hideTokenTooltip();
+            step3Revision++;
+            invalidateLiveGpuCache();
+            resetSummaryState();
+            resetReverseSummaryState();
 
             // Free inference, full instruct prompt as context.
             currentInferenceConfig = { type: 'free-inference', percentage: 100 };
 
-            // Hide Step 1 (the builder) and the legacy sections, show the
+            // Hide Step 1 (the builder), Step 4, Step 5, and the legacy sections, show the
             // Generate page with the instruct context pre-filled.
             $('#instruct-builder-section').addClass('hidden');
             $('#task-choice-section').addClass('hidden');
@@ -2190,6 +2884,8 @@
             $configSection.addClass('hidden');
             $('.write-story-section').addClass('hidden');
             $modeSelectionSection.addClass('hidden');
+            $summarizeSection.addClass('hidden');
+            $reverseSummarySection.addClass('hidden');
 
             setupInferenceUI();
         }
@@ -2216,13 +2912,30 @@
             $('#book-select').append(`<option value="${index}">${book.name}</option>`);
         });
 
+        const urlParams = new URLSearchParams(window.location.search);
+        const debugQueryValue = urlParams.get('debug');
+        const SHOW_DEBUG_TASKS = urlParams.has('debug') && debugQueryValue !== '0' && debugQueryValue !== 'false';
+
         function showTaskControls() {
             const task = $('#task-select').val();
             $('#instruct-builder-section').toggleClass('hidden', task !== 'story');
             $('#book-task-controls').toggleClass('hidden', task !== 'book');
             $('#summary-task-controls').toggleClass('hidden', task !== 'summary' && task !== 'reverse');
         }
+
+        function showStep1Section() {
+            $('#task-choice-section').toggleClass('hidden', !SHOW_DEBUG_TASKS);
+            if (SHOW_DEBUG_TASKS) {
+                showTaskControls();
+            } else {
+                $('#instruct-builder-section').removeClass('hidden');
+                $('#book-task-controls').addClass('hidden');
+                $('#summary-task-controls').addClass('hidden');
+            }
+        }
+
         $('#task-select').on('change', showTaskControls);
+        showStep1Section();
 
         $('#book-task-continue').on('click', function() {
             const book = BOOK_INSTRUCTS[Number($('#book-select').val())];
@@ -2474,24 +3187,38 @@
             }
         });
         
-        $modifySelectionLink.on('click', function() {
+        $modifySelectionLink.on('click', async function() {
+            await stopActiveStep3Generation();
+            await stopActiveSummaryGeneration();
+            await stopActiveReverseGeneration();
+
             // Clear generation state
             generatedTokens = [];
             freeInferenceContextTokens = [];
             freeInferenceNumContextTokens = 0;
+            pendingTokenEdits.step3 = null;
+            hideTokenTooltip();
+            step3Revision++;
+            invalidateLiveGpuCache();
+            resetSummaryState();
+            resetReverseSummaryState();
+            updateSummarizeButtonState();
 
             // Instruct mode: go back to the Step 1 prompt-builder instead of the
             // legacy mode-selection step.
             if (isInstructMode) {
                 isInstructMode = false;
                 $inferenceSection.addClass('hidden');
-                $('#task-choice-section').removeClass('hidden');
-                showTaskControls();
+                $summarizeSection.addClass('hidden');
+                $reverseSummarySection.addClass('hidden');
+                showStep1Section();
                 return;
             }
 
             // Go back to mode selection
             $inferenceSection.addClass('hidden');
+            $summarizeSection.addClass('hidden');
+            $reverseSummarySection.addClass('hidden');
             $modeSelectionSection.removeClass('hidden');
             $percentageSelector.addClass('hidden');
             $percentageSelect.val('');
@@ -2502,8 +3229,8 @@
             // Re-render the output with or without probabilities
             if (generatedTokens.length > 0) {
                 if (currentInferenceConfig.type === 'free-inference') {
-                    // For free inference, use the specialized render function
-                    renderFreeInferenceOutput(freeInferenceContextTokens, generatedTokens, false);
+                    // Keep tooltips disabled if toggled while generation is running.
+                    renderFreeInferenceOutput(freeInferenceContextTokens, generatedTokens, isGenerating);
                 } else {
                     // For teacher forced mode, use the teacher render function
                     renderInteractiveOutput(teacherModeFirstToken, generatedTokens);
@@ -2524,7 +3251,7 @@
             // If generation is in progress, stop it
             if (isGenerating) {
                 shouldStopGeneration = true;
-                $generateBtn.text('Generate').css('background', 'linear-gradient(135deg, var(--success-color) 0%, var(--success-dark) 100%)');
+                $generateBtn.text('Stopping...').prop('disabled', true);
                 return;
             }
             
@@ -2538,20 +3265,40 @@
             const storyContext = $storyContextDisplay.text();
             
             // Set generation state
+            hideTokenTooltip();
             isGenerating = true;
             shouldStopGeneration = false;
+
+            // If the user staged a token replacement, commit it now: drop all tokens after
+            // the replacement index so generation resumes from the newly placed token.
+            commitPendingTokenEdit('step3');
             
             $loader.removeClass('hidden');
             $generateBtn.prop('disabled', false); // Keep enabled to allow stopping
             $generateBtn.text('Stop Generation').css('background', 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)');
+            updateSummarizeButtonState();
             
             // Only show "Generating..." if we're starting fresh (not resuming)
             const isResuming = (currentInferenceConfig.type === 'free-inference' && generatedTokens.length > 0);
             if (!isResuming) {
-                $outputArea.text('Generating...');
+                if (isInstructMode && fullStoryTokens.length > 0) {
+                    $outputArea.empty();
+                    appendInstructContext($outputArea, fullStoryTokens.slice(0, SEQUENCE_LENGTH));
+                    $outputArea.append(
+                        $('<span>').css({ color: 'var(--text-muted)', fontStyle: 'italic' }).text('Generating...')
+                    );
+                } else {
+                    $outputArea.text('Generating...');
+                }
+            } else {
+                // Immediately disable token hover/edit interactions while prefill/decoding runs.
+                renderFreeInferenceOutput(freeInferenceContextTokens, generatedTokens, true);
             }
 
             const mode = $('input[name="mode"]:checked').val();
+
+            let resolveGeneration;
+            activeGenerationPromise = new Promise((resolve) => { resolveGeneration = resolve; });
 
             try {
                 // Determine input tokens based on whether we're using tokenized story or text
@@ -2577,10 +3324,11 @@
                 // Check inference mode
                 if (currentInferenceConfig.type === 'teacher-forced') {
                     // ===== TEACHER FORCED MODE =====
+                    invalidateLiveGpuCache();
                     await runTeacherForcedInference(contextTokens, numContextTokens, SEQUENCE_LENGTH);
                 } else if (currentInferenceConfig.type === 'free-inference') {
                     // ===== FREE INFERENCE MODE =====
-                    // Check if we're continuing from a token replacement
+                    // Check if we're continuing from an existing generation or token replacement
                     if (generatedTokens.length > 0) {
                         // We have existing generated tokens - continue from where we left off
                         console.log(`Continuing generation from ${generatedTokens.length} existing tokens`);
@@ -2616,9 +3364,13 @@
                 // Reset generation state
                 isGenerating = false;
                 shouldStopGeneration = false;
+                activeGenerationPromise = null;
                 $loader.addClass('hidden');
                 $generateBtn.prop('disabled', false);
-                $generateBtn.text('Generate').css('background', 'linear-gradient(135deg, var(--success-color) 0%, var(--success-dark) 100%)');
+                $generateBtn.css('background', 'linear-gradient(135deg, var(--success-color) 0%, var(--success-dark) 100%)');
+                updateStep3GenerateLabel();
+                updateSummarizeButtonState();
+                resolveGeneration();
             }
         });
         
@@ -2667,6 +3419,7 @@
             
             // Process tokens and build generatedTokens array
             generatedTokens = [];
+            invalidateDownstreamFromStep3();
             const predictionProbs = [];
             
             // Iterate through actual (non-padding) tokens
@@ -2743,9 +3496,30 @@
         const FAST_READBACK_BATCH_SIZE = 5;
 
         async function decodeFastTokenBatches(seedTokens, renderContextTokens) {
-            const contextLength = lmNetwork.beginGeneration(seedTokens);
+            if (typeof lmNetwork.setTopK === 'function') {
+                lmNetwork.setTopK(selectedTopK);
+            }
+            const prefillResult =
+                typeof lmNetwork.prepareGeneration === 'function'
+                    ? await lmNetwork.prepareGeneration(seedTokens, {
+                          shouldStop: () => shouldStopGeneration,
+                          onPrefillProgress: (done, total) => {
+                              if (total > 32 && done < total) {
+                                  $summarizeTokenStatus
+                                      .text(`Rebuilding cache: ${done.toLocaleString()} / ${total.toLocaleString()} tokens`)
+                                      .addClass('is-active')
+                                      .removeClass('is-ready');
+                              }
+                          },
+                      })
+                    : { contextLength: lmNetwork.beginGeneration(seedTokens), stopped: false };
+            if (prefillResult.stopped) {
+                return;
+            }
+
+            const contextLength = prefillResult.contextLength;
             const maxGeneratedTokens = SEQUENCE_LENGTH - contextLength + 1;
-            console.log(`Fast K/V decode can generate up to ${maxGeneratedTokens} tokens`);
+            console.log(`Fast K/V decode can generate up to ${maxGeneratedTokens} tokens (topK=${selectedTopK})`);
 
             while (lmNetwork.hasMoreTokens()) {
                 if (shouldStopGeneration) {
@@ -2753,21 +3527,36 @@
                     break;
                 }
 
+                // Sync any mid-generation top-K selection change before the next GPU batch.
+                if (typeof lmNetwork.setTopK === 'function') {
+                    lmNetwork.setTopK(selectedTopK);
+                }
+
                 // Run five dependent decode steps on the GPU, then copy only the
-                // newly written token-index range starting at the current index.
-                const newTokenIndices = await lmNetwork.generateTokenBatch(FAST_READBACK_BATCH_SIZE);
-                for (const tokenIndex of newTokenIndices) {
+                // newly written token-index (or packed top-K) range starting at the current index.
+                const { tokenIndices: newTokenIndices, topKByToken } =
+                    typeof lmNetwork.generateTokenBatchDetailed === 'function'
+                        ? await lmNetwork.generateTokenBatchDetailed(FAST_READBACK_BATCH_SIZE)
+                        : { tokenIndices: await lmNetwork.generateTokenBatch(FAST_READBACK_BATCH_SIZE), topKByToken: null };
+                if (!newTokenIndices || newTokenIndices.length === 0) {
+                    break;
+                }
+                for (let i = 0; i < newTokenIndices.length; i++) {
+                    const tokenIndex = newTokenIndices[i];
                     const predictedToken = globalThis.vocab[tokenIndex];
                     if (predictedToken === undefined) {
                         throw new Error(`GPU returned invalid vocabulary index ${tokenIndex}.`);
                     }
                     generatedTokens.push({
                         value: predictedToken,
-                        topPredictions: [],
+                        topPredictions: topKByToken ? formatTopPredictionsFromIndices(topKByToken[i]) : [],
                     });
                 }
 
+                // Extending Step 3's story invalidates any previously generated Step 4 summary and Step 5 story.
+                invalidateDownstreamFromStep3();
                 renderFreeInferenceOutput(renderContextTokens, generatedTokens, true);
+                updateSummarizeButtonState();
                 console.log(`Read back ${newTokenIndices.length} token index slot(s); ${generatedTokens.length} generated total.`);
             }
         }
@@ -2781,72 +3570,133 @@
             freeInferenceContextTokens = contextTokens.slice(0, SEQUENCE_LENGTH);
             freeInferenceNumContextTokens = freeInferenceContextTokens.length;
             generatedTokens = [];
+            invalidateDownstreamFromStep3();
+            updateSummarizeButtonState();
 
             await decodeFastTokenBatches(freeInferenceContextTokens, freeInferenceContextTokens);
             renderFreeInferenceOutput(freeInferenceContextTokens, generatedTokens, false);
+            updateSummarizeButtonState();
 
             console.log(`\n--- Fast Free Inference Complete ---`);
             console.log(`Generated ${generatedTokens.length} tokens`);
         }
         
+        // Render the instruct prefix in Step 3 using the same purple highlight style as Step 4.
+        function appendInstructContext($target, contextTokens) {
+            if (!contextTokens || !contextTokens.length) return;
+
+            let contentEnd = contextTokens.length;
+            while (contentEnd > 0 && contextTokens[contentEnd - 1] === '\n') {
+                contentEnd--;
+            }
+            const bodyTokens = contextTokens.slice(0, contentEnd);
+            const trailingNewlines = contextTokens.slice(contentEnd).join('');
+
+            const isSummaryLike =
+                bodyTokens.length >= 4 &&
+                bodyTokens[0] === '[' &&
+                bodyTokens[bodyTokens.length - 1] === ']' &&
+                (
+                    (bodyTokens[1] === ' su' && bodyTokens[2] === '>') ||
+                    (bodyTokens[1] === ' r' && bodyTokens[2] === ' su' && bodyTokens[3] === '>')
+                );
+
+            if (isSummaryLike) {
+                const openEnd = bodyTokens[1] === ' su' ? 3 : 4;
+                const openTag = bodyTokens.slice(0, openEnd).join('');
+                const innerText = bodyTokens.slice(openEnd, -1).join('');
+                $target.append(
+                    $('<span>').addClass('summary-instruct-token').text(openTag),
+                    $('<span>').addClass('token-static instruct-body-text').text(innerText),
+                    $('<span>').addClass('summary-instruct-token').text(']'),
+                    document.createTextNode(trailingNewlines)
+                );
+                return;
+            }
+
+            const bodyText = bodyTokens.join('');
+            if (bodyText.length) {
+                $target.append(
+                    $('<span>').addClass('summary-instruct-token instruct-prompt-highlight').text(bodyText)
+                );
+            }
+            if (trailingNewlines.length) {
+                $target.append(document.createTextNode(trailingNewlines));
+            }
+        }
+
         // Render output for free inference: static context + interactive predictions
         function renderFreeInferenceOutput(contextTokens, predictedTokens, disableTooltips = false) {
             $outputArea.empty();
             
-            // Render all context tokens as static (non-interactive) and muted
-            contextTokens.forEach((tokenVal, index) => {
-                const $contextToken = $('<span>')
-                    .addClass('token-static')
-                    .css({
-                        'cursor': 'default',
-                        'padding': '2px 0',
-                        'display': 'inline',
-                        'color': '#94a3b8',
-                        'opacity': '0.6',
-                        'font-style': 'italic'
-                    })
-                    .text(tokenVal);
-                $outputArea.append($contextToken);
-            });
+            // Render context tokens: purple highlight for instruct prompts, muted italic otherwise
+            if (isInstructMode) {
+                appendInstructContext($outputArea, contextTokens);
+            } else {
+                contextTokens.forEach((tokenVal, index) => {
+                    const $contextToken = $('<span>')
+                        .addClass('token-static')
+                        .css({
+                            'cursor': 'default',
+                            'padding': '2px 0',
+                            'display': 'inline',
+                            'color': '#94a3b8',
+                            'opacity': '0.6',
+                            'font-style': 'italic'
+                        })
+                        .text(tokenVal);
+                    $outputArea.append($contextToken);
+                });
+            }
             
-            // Render predicted tokens with interactivity
+            // Render predicted tokens with interactivity (instruction tokens above are never editable).
+            // Note: runFreeInference/continueGenerationFrom pass disableTooltips=false on completion
+            // right before the outer finally sets isGenerating=false, so gate editing on disableTooltips
+            // here while showTokenTooltip/handleTokenReplacement also guard on isGenerating.
             if (predictedTokens && predictedTokens.length > 0) {
                 const showProbabilities = $showProbabilitiesCheckbox.is(':checked');
-                
+                const pendingEdit = pendingTokenEdits.step3;
+                const allowEditing = !disableTooltips && currentInferenceConfig.type === 'free-inference';
+
                 predictedTokens.forEach((tokenData, index) => {
-                    if (showProbabilities && tokenData.topPredictions && tokenData.topPredictions.length > 0) {
-                        // Show token with probability label above
+                    const hasPredictions = Boolean(tokenData.topPredictions && tokenData.topPredictions.length > 0);
+                    const isEditable = allowEditing && hasPredictions;
+                    const $token = $('<span>')
+                        .addClass('token')
+                        .attr('data-step', 'step3')
+                        .attr('data-token-index', index)
+                        .text(tokenData.value);
+
+                    if (isEditable) {
+                        $token.addClass('is-editable');
+                    }
+                    if (pendingEdit && index === pendingEdit.index) {
+                        $token.addClass('token-replaced');
+                    } else if (tokenData.isUserReplacement) {
+                        $token.addClass('token-replaced-committed');
+                    }
+                    if (pendingEdit && index > pendingEdit.index) {
+                        $token.addClass('token-after-replacement');
+                    }
+
+                    if (showProbabilities && hasPredictions) {
                         const $wrapper = $('<span>').addClass('token-with-prob');
-                        
-                        // Get the probability of the actual token (first in topPredictions)
-                        const actualProb = tokenData.topPredictions[0].probability;
+                        const matchedPred = tokenData.topPredictions.find(p => p.token === tokenData.value);
+                        const actualProb = matchedPred ? matchedPred.probability : tokenData.topPredictions[0].probability;
                         const $probLabel = $('<span>')
                             .addClass('token-prob-label')
                             .text((actualProb * 100).toFixed(1) + '%');
-                        
-                        const $token = $('<span>')
-                            .addClass('token') // Always use 'token' class for consistent styling
-                            .attr('data-token-index', index)
-                            .css(disableTooltips ? {'cursor': 'default'} : {}) // Only disable pointer during generation
-                            .text(tokenData.value);
-                        
+
                         $wrapper.append($probLabel).append($token);
                         $outputArea.append($wrapper);
                     } else {
-                        // Show token without probability
-                        const $token = $('<span>')
-                            .addClass('token') // Always use 'token' class for consistent styling
-                            .attr('data-token-index', index)
-                            .css(disableTooltips ? {'cursor': 'default'} : {}) // Only disable pointer during generation
-                            .text(tokenData.value);
-                        
                         $outputArea.append($token);
                     }
                 });
-                
-                // Attach event handlers only if tooltips are enabled
+
+                // Attach event handlers only when generation is stopped
                 if (!disableTooltips) {
-                    attachTokenEventHandlers();
+                    attachTokenEventHandlers($outputArea);
                 }
             }
         }
@@ -2933,43 +3783,109 @@
             attachTokenEventHandlers();
         }
         
-        // Attach hover and click handlers to tokens
-        function attachTokenEventHandlers() {
-            $('.token').on('mouseenter', function(e) {
-                // Clear any pending hide timeout
+        // Attach hover and click handlers to editable generated tokens within a container
+        function attachTokenEventHandlers($container) {
+            const $tokens = $container ? $container.find('.token.is-editable') : $('.token.is-editable');
+            $tokens.off('mouseenter.tokentip mouseleave.tokentip');
+            $tokens.on('mouseenter.tokentip', function(e) {
                 if (tooltipHideTimeout) {
                     clearTimeout(tooltipHideTimeout);
                     tooltipHideTimeout = null;
                 }
-                
-                const tokenIndex = parseInt($(this).attr('data-token-index'));
-                showTokenTooltip($(this), tokenIndex, e);
+
+                const stepKey = $(this).attr('data-step') || 'step3';
+                const tokenIndex = parseInt($(this).attr('data-token-index'), 10);
+                showTokenTooltip($(this), stepKey, tokenIndex, e);
             });
-            
-            $('.token').on('mouseleave', function() {
-                // Delay hiding to allow mouse to move to tooltip or adjacent token
+
+            $tokens.on('mouseleave.tokentip', function() {
                 tooltipHideTimeout = setTimeout(() => {
-                    if (!$('.token-tooltip:hover').length && !$('.token:hover').length) {
+                    if (!$('.token-tooltip:hover').length && !$('.token.is-editable:hover').length) {
                         hideTokenTooltip();
                     }
                 }, 150);
             });
         }
-        
-        // Show tooltip with token predictions
-        function showTokenTooltip($token, tokenIndex, event) {
-            hideTokenTooltip(); // Close any existing tooltip
-            
-            const tokenData = generatedTokens[tokenIndex];
-            if (!tokenData || !tokenData.topPredictions) return;
-            
+
+        function getStepEditContext(stepKey) {
+            if (stepKey === 'step4') {
+                return {
+                    tokens: summaryGeneratedTokens,
+                    setTokens: (arr) => { summaryGeneratedTokens = arr; },
+                    isRunning: () => isSummaryGenerating,
+                    render: (streaming) => renderSummaryOutput(streaming),
+                    onCommit: () => {
+                        invalidateDownstreamFromStep4();
+                        updateSummaryControls();
+                    },
+                    onPendingChange: () => { updateSummaryControls(); },
+                };
+            }
+            if (stepKey === 'step5') {
+                return {
+                    tokens: reverseGeneratedTokens,
+                    setTokens: (arr) => { reverseGeneratedTokens = arr; },
+                    isRunning: () => isReverseGenerating,
+                    render: (streaming) => renderReverseOutput(streaming),
+                    onCommit: () => { updateReverseControls(); },
+                    onPendingChange: () => { updateReverseControls(); },
+                };
+            }
+            return {
+                tokens: generatedTokens,
+                setTokens: (arr) => { generatedTokens = arr; },
+                isRunning: () => isGenerating || currentInferenceConfig.type !== 'free-inference',
+                render: (streaming) => renderFreeInferenceOutput(freeInferenceContextTokens, generatedTokens, streaming),
+                onCommit: () => {
+                    invalidateDownstreamFromStep3();
+                    updateSummarizeButtonState();
+                },
+                onPendingChange: () => {
+                    updateStep3GenerateLabel();
+                },
+            };
+        }
+
+        function updateStep3GenerateLabel() {
+            if (isGenerating) return;
+            $generateBtn.text(pendingTokenEdits.step3 ? 'Regenerate from Edit' : 'Generate');
+        }
+
+        function commitPendingTokenEdit(stepKey) {
+            const pending = pendingTokenEdits[stepKey];
+            if (!pending) return false;
+            const ctx = getStepEditContext(stepKey);
+            const truncated = ctx.tokens.slice(0, pending.index + 1);
+            if (truncated[pending.index]) {
+                truncated[pending.index].isUserReplacement = true;
+            }
+            ctx.setTokens(truncated);
+            pendingTokenEdits[stepKey] = null;
+            ctx.onCommit();
+            ctx.render(true);
+            return true;
+        }
+
+        // Show tooltip with token predictions (disabled while generation is ongoing)
+        function showTokenTooltip($token, stepKey, tokenIndex, event) {
+            hideTokenTooltip();
+
+            const ctx = getStepEditContext(stepKey);
+            if (ctx.isRunning() && !(stepKey === 'step3' && currentInferenceConfig.type === 'teacher-forced')) {
+                return;
+            }
+
+            const tokenData = ctx.tokens[tokenIndex];
+            if (!tokenData || !tokenData.topPredictions || tokenData.topPredictions.length === 0) return;
+
+            const pendingEdit = pendingTokenEdits[stepKey];
+            const isThisTokenPending = Boolean(pendingEdit && pendingEdit.index === tokenIndex);
             const $tooltip = $('<div>').addClass('token-tooltip');
-            
-            // Header
+
             $tooltip.append(
                 $('<div>').addClass('token-tooltip-header').text('Top Token Predictions')
             );
-            
+
             // In teacher mode, show actual token first with special styling
             if (tokenData.actualTokenProbability !== undefined) {
                 const $actualOption = $('<div>')
@@ -2979,7 +3895,7 @@
                         'background-color': '#e0f2fe',
                         'border-left': '3px solid #0284c7'
                     });
-                
+
                 $actualOption.append(
                     $('<span>').addClass('token-rank').text('#' + tokenData.actualTokenRank).css({
                         'background': '#0c4a6e',
@@ -2987,169 +3903,165 @@
                         'font-weight': '700'
                     })
                 );
-                
+
                 $actualOption.append(
                     $('<span>').addClass('token-value').text(tokenData.value).css('font-weight', '600')
                 );
-                
+
                 $actualOption.append(
                     $('<span>').addClass('token-probability')
                         .text((tokenData.actualTokenProbability * 100).toFixed(2) + '%')
                         .css('color', '#0284c7')
                 );
-                
+
                 $tooltip.append($actualOption);
-                
-                // Add a small divider
                 $tooltip.append($('<div>').css({
                     'height': '1px',
                     'background': '#e2e8f0',
                     'margin': '4px 0'
                 }));
             }
-            
-            // Token options (top 10 predictions)
+
             tokenData.topPredictions.forEach((pred, rank) => {
+                const isCurrent = pred.token === tokenData.value;
+                const isOriginalOfPending = isThisTokenPending && pred.token === pendingEdit.originalValue;
                 const $option = $('<div>')
                     .addClass('token-option')
+                    .toggleClass('is-current', isCurrent)
+                    .attr('data-step', stepKey)
                     .attr('data-token-index', tokenIndex)
                     .attr('data-token-value', pred.token);
-                
+
                 $option.append(
                     $('<span>').addClass('token-rank').text(rank + 1)
                 );
-                
+
                 $option.append(
                     $('<span>').addClass('token-value').text(pred.token)
                 );
-                
+
+                if (isOriginalOfPending) {
+                    $option.append($('<span>').addClass('token-option-tag').text('original'));
+                } else if (isCurrent && isThisTokenPending) {
+                    $option.append($('<span>').addClass('token-option-tag').text('selected'));
+                }
+
                 $option.append(
                     $('<span>').addClass('token-probability')
                         .text((pred.probability * 100).toFixed(2) + '%')
                 );
-                
+
                 $option.on('click', function() {
-                    handleTokenReplacement(tokenIndex, pred.token);
+                    handleTokenReplacement(stepKey, tokenIndex, pred.token);
                 });
-                
+
                 $tooltip.append($option);
             });
-            
-            // Keep tooltip open when hovering over it
+
             $tooltip.on('mouseenter', function() {
-                // Clear any pending hide timeout
                 if (tooltipHideTimeout) {
                     clearTimeout(tooltipHideTimeout);
                     tooltipHideTimeout = null;
                 }
             });
-            
+
             $tooltip.on('mouseleave', function() {
-                // Hide immediately when leaving tooltip
                 tooltipHideTimeout = setTimeout(() => {
-                    if (!$('.token:hover').length) {
+                    if (!$('.token.is-editable:hover').length) {
                         hideTokenTooltip();
                     }
                 }, 150);
             });
-            
-            // Position tooltip
+
             $('body').append($tooltip);
-            
+
             const tokenOffset = $token.offset();
             const tooltipHeight = $tooltip.outerHeight();
             const tooltipWidth = $tooltip.outerWidth();
+            const scrollTop = $(window).scrollTop();
             const windowHeight = $(window).height();
             const windowWidth = $(window).width();
-            
-            // Position below token by default
+
             let top = tokenOffset.top + $token.outerHeight() + 5;
             let left = tokenOffset.left;
-            
-            // If tooltip goes off bottom of screen, position above
-            if (top + tooltipHeight > windowHeight) {
-                top = tokenOffset.top - tooltipHeight - 5;
+
+            if (top + tooltipHeight > scrollTop + windowHeight) {
+                top = Math.max(scrollTop + 8, tokenOffset.top - tooltipHeight - 5);
             }
-            
-            // If tooltip goes off right of screen, adjust left
-            if (left + tooltipWidth > windowWidth) {
-                left = windowWidth - tooltipWidth - 20;
+
+            if (left + tooltipWidth > windowWidth - 12) {
+                left = Math.max(12, windowWidth - tooltipWidth - 20);
             }
-            
+
             $tooltip.css({
                 top: top + 'px',
                 left: left + 'px'
             });
-            
+
             activeTooltip = $tooltip;
             $token.addClass('selected');
         }
-        
+
         // Hide tooltip
         function hideTokenTooltip() {
-            // Clear any pending timeout
             if (tooltipHideTimeout) {
                 clearTimeout(tooltipHideTimeout);
                 tooltipHideTimeout = null;
             }
-            
+
             if (activeTooltip) {
                 activeTooltip.remove();
                 activeTooltip = null;
             }
             $('.token.selected').removeClass('selected');
         }
-        
-        // Handle token replacement (only for free inference mode)
-        function handleTokenReplacement(tokenIndex, newTokenValue) {
-            // Only work in free inference mode
-            if (currentInferenceConfig.type !== 'free-inference') {
+
+        // Stage a single token replacement (only while generation is stopped; never on instruct tokens).
+        // Selecting a replacement on a second token reverts the first back to its original token.
+        function handleTokenReplacement(stepKey, tokenIndex, newTokenValue) {
+            const ctx = getStepEditContext(stepKey);
+            if (ctx.isRunning()) {
                 hideTokenTooltip();
                 return;
             }
-            
-            // Prevent replacement during generation
-            if (isGenerating) {
+
+            const tokenData = ctx.tokens[tokenIndex];
+            if (!tokenData || !tokenData.topPredictions || tokenData.topPredictions.length === 0) {
                 hideTokenTooltip();
                 return;
             }
-            
-            console.log(`Replacing token at index ${tokenIndex} with "${newTokenValue}"`);
-            
-            // Don't hide tooltip - allow further replacements of the same token
-            // hideTokenTooltip();
-            
-            // Update the token value in generatedTokens
-            const oldValue = generatedTokens[tokenIndex].value;
-            generatedTokens[tokenIndex].value = newTokenValue;
-            
-            // Reorder topPredictions so the selected token appears first (for probability display)
-            if (generatedTokens[tokenIndex].topPredictions) {
-                const topPreds = generatedTokens[tokenIndex].topPredictions;
-                const selectedIndex = topPreds.findIndex(pred => pred.token === newTokenValue);
-                
-                if (selectedIndex > 0) {
-                    // Move the selected prediction to the front
-                    const selectedPred = topPreds[selectedIndex];
-                    topPreds.splice(selectedIndex, 1);
-                    topPreds.unshift(selectedPred);
+
+            let pending = pendingTokenEdits[stepKey];
+
+            // If another token already has a staged replacement, reset it back to its original first.
+            if (pending && pending.index !== tokenIndex) {
+                if (ctx.tokens[pending.index]) {
+                    ctx.tokens[pending.index].value = pending.originalValue;
                 }
+                pendingTokenEdits[stepKey] = null;
+                pending = null;
             }
-            
-            // Remove all tokens after the replaced token (they'll need to be regenerated)
-            generatedTokens = generatedTokens.slice(0, tokenIndex + 1);
-            
-            // Re-render with tooltips enabled (not during generation)
-            renderFreeInferenceOutput(freeInferenceContextTokens, generatedTokens, false);
-            
-            console.log(`Token ${tokenIndex} replaced: "${oldValue}" → "${newTokenValue}". Click Generate to continue.`);
-            
-            // Visual feedback for the replaced token
-            const $token = $(`.token[data-token-index="${tokenIndex}"]`);
-            $token.css('background-color', 'rgba(16, 185, 129, 0.3)');
-            setTimeout(() => {
-                $token.css('background-color', '');
-            }, 800);
+
+            if (pending && pending.index === tokenIndex) {
+                if (newTokenValue === pending.originalValue) {
+                    tokenData.value = pending.originalValue;
+                    pendingTokenEdits[stepKey] = null;
+                } else {
+                    pending.replacementValue = newTokenValue;
+                    tokenData.value = newTokenValue;
+                }
+            } else if (newTokenValue !== tokenData.value) {
+                pendingTokenEdits[stepKey] = {
+                    index: tokenIndex,
+                    originalValue: tokenData.value,
+                    replacementValue: newTokenValue,
+                };
+                tokenData.value = newTokenValue;
+            }
+
+            hideTokenTooltip();
+            ctx.render(false);
+            ctx.onPendingChange();
         }
         
         // Continue generation from a specific point (for token replacement)
@@ -3167,9 +4079,1041 @@
             console.log(`\n--- Fast Continuation Complete ---`);
         }
         
-        // Handle "Start Over"
-        $resetFlowBtn.on('click', function(e) {
-            e.preventDefault();
+        // --- Step 4: Summarize & Step 5: Write from Summary Workflows ---
+        let copyStoryResetTimeout = null;
+        let copySummaryResetTimeout = null;
+        let copyReverseStoryResetTimeout = null;
+
+        function invalidateLiveGpuCache() {
+            if (globalThis.lmNetwork && typeof lmNetwork.invalidateLiveGenerationState === 'function') {
+                lmNetwork.invalidateLiveGenerationState();
+            }
+        }
+
+        function hasPreservedStep4Summary() {
+            return (
+                summaryPromptTokens.length > 0 &&
+                summaryGeneratedTokens.length > 0 &&
+                step4SourceRevision === step3Revision
+            );
+        }
+
+        function hasPreservedStep5Story() {
+            return (
+                hasPreservedStep4Summary() &&
+                reversePromptTokens.length > 0 &&
+                reverseGeneratedTokens.length > 0 &&
+                step5SourceRevision === step4Revision
+            );
+        }
+
+        function updateForwardNavLinks() {
+            const showStep4 = hasPreservedStep4Summary();
+            const showStep5 = hasPreservedStep5Story();
+
+            $step3ToStep4Link.toggleClass('hidden', !showStep4);
+            $step3ToStep5Link.toggleClass('hidden', !showStep5);
+            $step3ForwardNav.toggleClass('hidden', !showStep4 && !showStep5);
+            $step4ToStep5Link.toggleClass('hidden', !showStep5);
+        }
+
+        function invalidateDownstreamFromStep3() {
+            step3Revision++;
+            if (summaryPromptTokens.length > 0 || summaryGeneratedTokens.length > 0 || step4SourceRevision !== -1) {
+                resetSummaryState();
+            }
+            if (reversePromptTokens.length > 0 || reverseGeneratedTokens.length > 0 || step5SourceRevision !== -1) {
+                resetReverseSummaryState();
+            }
+            updateForwardNavLinks();
+        }
+
+        function invalidateDownstreamFromStep4() {
+            step4Revision++;
+            if (reversePromptTokens.length > 0 || reverseGeneratedTokens.length > 0 || step5SourceRevision !== -1) {
+                resetReverseSummaryState();
+            }
+            updateForwardNavLinks();
+        }
+
+        function updateCopyStoryButtonState() {
+            const hasOutput = generatedTokens.length > 0;
+            $copyStoryBtn.prop('disabled', !hasOutput);
+            if (!hasOutput) {
+                if (copyStoryResetTimeout) {
+                    clearTimeout(copyStoryResetTimeout);
+                    copyStoryResetTimeout = null;
+                }
+                $copyStoryBtn.text('Copy Story').removeClass('is-copied');
+            }
+        }
+
+        function updateSummarizeButtonState() {
+            updateCopyStoryButtonState();
+            updateForwardNavLinks();
+
+            const isFreeMode = currentInferenceConfig.type === 'free-inference';
+            const count = isFreeMode ? generatedTokens.length : 0;
+            const hasSavedSummary = isFreeMode && hasPreservedStep4Summary();
+            const canSummarize = isFreeMode && (count >= SUMMARIZE_MIN_TOKENS || hasSavedSummary) && !isPreparingSummary;
+
+            $summarizeBtn.prop('disabled', !canSummarize);
+            $summarizeTokenStatus.toggleClass('hidden', !isFreeMode);
+
+            if (!isPreparingSummary) {
+                $summarizeBtnLabel.text(hasSavedSummary ? 'View Summary' : 'Summarize');
+            }
+
+            if (!isFreeMode) {
+                $summarizeBtn.attr('title', 'Available in Free Inference mode once 500+ tokens are generated');
+                return;
+            }
+
+            if (hasSavedSummary) {
+                $summarizeBtn.attr(
+                    'title',
+                    `Return to your preserved Step 4 summary (${summaryGeneratedTokens.length} tokens)`
+                );
+            }
+
+            if (count >= SUMMARIZE_MIN_TOKENS) {
+                if (!hasSavedSummary) {
+                    $summarizeBtn.attr(
+                        'title',
+                        count > SUMMARIZE_MAX_STORY_TOKENS
+                            ? `Summarize the first ${SUMMARIZE_MAX_STORY_TOKENS} generated tokens in Step 4`
+                            : `Summarize the ${count} generated tokens in Step 4`
+                    );
+                }
+                const clipNote = count > SUMMARIZE_MAX_STORY_TOKENS
+                    ? ` (clips to ${SUMMARIZE_MAX_STORY_TOKENS} for summary)`
+                    : '';
+                $summarizeTokenStatus
+                    .text(`${count.toLocaleString()} tokens generated${clipNote}`)
+                    .addClass('is-ready')
+                    .removeClass('is-active');
+            } else {
+                $summarizeBtn.attr(
+                    'title',
+                    `Generate at least ${SUMMARIZE_MIN_TOKENS} tokens to enable summarizing (${count} / ${SUMMARIZE_MIN_TOKENS})`
+                );
+                $summarizeTokenStatus
+                    .text(`${count.toLocaleString()} / ${SUMMARIZE_MIN_TOKENS} tokens to summarize`)
+                    .removeClass('is-ready')
+                    .toggleClass('is-active', isGenerating);
+            }
+        }
+
+        async function stopActiveStep3Generation() {
+            if (!isGenerating) return;
+            shouldStopGeneration = true;
+            const pending = activeGenerationPromise;
+            if (pending) {
+                await pending;
+            }
+        }
+
+        async function stopActiveSummaryGeneration() {
+            if (!isSummaryGenerating) return;
+            shouldStopSummaryGeneration = true;
+            const pending = activeSummaryGenerationPromise;
+            if (pending) {
+                await pending;
+            }
+        }
+
+        async function stopActiveReverseGeneration() {
+            if (!isReverseGenerating) return;
+            shouldStopReverseGeneration = true;
+            const pending = activeReverseGenerationPromise;
+            if (pending) {
+                await pending;
+            }
+        }
+
+        function getSummaryMaxNewTokens() {
+            if (!summaryPromptTokens.length) return SUMMARY_MAX_NEW_TOKENS;
+            const maxWindowTokens = Math.max(0, SEQUENCE_LENGTH - summaryPromptTokens.length + 1);
+            return Math.min(SUMMARY_MAX_NEW_TOKENS, maxWindowTokens);
+        }
+
+        function buildSummaryPromptFromGeneratedStory(storyTokens) {
+            const maxContextContentTokens = Math.max(
+                1,
+                SEQUENCE_LENGTH - SUMMARY_INSTRUCT_HEAD.length - SUMMARY_INSTRUCT_TAIL.length - 1
+            );
+            const maxStoryTokens = Math.min(SUMMARIZE_MAX_STORY_TOKENS, maxContextContentTokens);
+            const clippedStoryTokens = storyTokens.slice(0, maxStoryTokens);
+            const promptTokens = [
+                ...SUMMARY_INSTRUCT_HEAD,
+                ...clippedStoryTokens,
+                ...SUMMARY_INSTRUCT_TAIL,
+            ];
+            return {
+                sourceTokenCount: storyTokens.length,
+                clippedStoryTokens,
+                promptTokens,
+            };
+        }
+
+        function renderSummaryContext() {
+            $summaryContextDisplay.empty();
+            const $openTag = $('<span>')
+                .addClass('summary-instruct-token')
+                .text('[ su>');
+            const storyText = document.createTextNode(' ' + summaryClippedStoryTokens.join(''));
+            const $closeTag = $('<span>')
+                .addClass('summary-instruct-token')
+                .text(']');
+            const trailingNewlines = document.createTextNode('\n\n');
+            $summaryContextDisplay.append($openTag, storyText, $closeTag, trailingNewlines);
+
+            $summaryContextStats.text(
+                `${summaryClippedStoryTokens.length.toLocaleString()} story tokens · ${summaryPromptTokens.length.toLocaleString()} prompt tokens`
+            );
+
+            if (summarySourceTokenCount > summaryClippedStoryTokens.length) {
+                $summaryClipNote
+                    .text(
+                        `Clipped to first ${summaryClippedStoryTokens.length.toLocaleString()} of ${summarySourceTokenCount.toLocaleString()} generated tokens`
+                    )
+                    .removeClass('hidden');
+            } else {
+                $summaryClipNote.addClass('hidden').text('');
+            }
+        }
+
+        function renderInteractiveTokenList($container, stepKey, tokens, isStreaming) {
+            const pendingEdit = pendingTokenEdits[stepKey];
+            const allowEditing = !isStreaming;
+
+            tokens.forEach((tokenData, index) => {
+                const hasPredictions = Boolean(tokenData.topPredictions && tokenData.topPredictions.length > 0);
+                const $token = $('<span>')
+                    .addClass('token')
+                    .attr('data-step', stepKey)
+                    .attr('data-token-index', index)
+                    .text(tokenData.value);
+
+                if (allowEditing && hasPredictions) {
+                    $token.addClass('is-editable');
+                }
+                if (pendingEdit && index === pendingEdit.index) {
+                    $token.addClass('token-replaced');
+                } else if (tokenData.isUserReplacement) {
+                    $token.addClass('token-replaced-committed');
+                }
+                if (pendingEdit && index > pendingEdit.index) {
+                    $token.addClass('token-after-replacement');
+                }
+
+                $container.append($token);
+            });
+
+            if (allowEditing) {
+                attachTokenEventHandlers($container);
+            }
+        }
+
+        function renderSummaryOutput(isStreaming) {
+            $summaryOutputArea.empty();
+            if (!summaryGeneratedTokens.length) {
+                $summaryOutputArea
+                    .addClass('is-placeholder')
+                    .text(`Click "Generate Summary" to summarize the story above (automatically stops at ${getSummaryMaxNewTokens()} tokens).`);
+                return;
+            }
+
+            $summaryOutputArea.removeClass('is-placeholder');
+            renderInteractiveTokenList($summaryOutputArea, 'step4', summaryGeneratedTokens, isStreaming);
+            if (isStreaming) {
+                $summaryOutputArea.append($('<span>').addClass('summary-cursor').attr('aria-hidden', 'true'));
+            }
+        }
+
+        function updateWriteFromSummaryButtonState() {
+            updateForwardNavLinks();
+
+            const count = summaryGeneratedTokens.length;
+            const hasSavedStep5 = hasPreservedStep5Story();
+            const canWriteFromSummary = (count >= REVERSE_SUMMARY_MIN_TOKENS || hasSavedStep5) && !isPreparingReverseSummary;
+            $writeFromSummaryBtn.prop('disabled', !canWriteFromSummary);
+
+            if (!isPreparingReverseSummary) {
+                $writeFromSummaryBtnLabel.text(hasSavedStep5 ? 'View Step 5 Story' : 'Write from Summary');
+            }
+
+            if (hasSavedStep5) {
+                $writeFromSummaryBtn.attr(
+                    'title',
+                    `Return to your preserved Step 5 story (${reverseGeneratedTokens.length} tokens)`
+                );
+            } else if (count >= REVERSE_SUMMARY_MIN_TOKENS) {
+                $writeFromSummaryBtn.attr(
+                    'title',
+                    count > REVERSE_SUMMARY_MAX_TOKENS
+                        ? `Write a new story from the first ${REVERSE_SUMMARY_MAX_TOKENS} summary tokens in Step 5`
+                        : `Write a new story from the ${count} summary tokens in Step 5`
+                );
+            } else {
+                $writeFromSummaryBtn.attr(
+                    'title',
+                    `Generate at least ${REVERSE_SUMMARY_MIN_TOKENS} summary tokens to write a story from it (${count} / ${REVERSE_SUMMARY_MIN_TOKENS})`
+                );
+            }
+        }
+
+        function updateSummaryControls(statusNote = null) {
+            const count = summaryGeneratedTokens.length;
+            const maxNewTokens = getSummaryMaxNewTokens();
+            const isComplete = maxNewTokens > 0 && count >= maxNewTokens;
+            const isStep5Ready = count >= REVERSE_SUMMARY_MIN_TOKENS;
+
+            updateWriteFromSummaryButtonState();
+
+            if (isSummaryGenerating) {
+                if (isStep5Ready) {
+                    $summaryProgressStatus
+                        .text(`${count.toLocaleString()} / ${maxNewTokens} summary tokens · Step 5 ready`)
+                        .addClass('is-ready')
+                        .removeClass('is-active is-complete');
+                } else {
+                    $summaryProgressStatus
+                        .text(`${count.toLocaleString()} / ${maxNewTokens} summary tokens (${REVERSE_SUMMARY_MIN_TOKENS}+ for Step 5)`)
+                        .addClass('is-active')
+                        .removeClass('is-ready is-complete');
+                }
+                $copySummaryBtn.prop('disabled', count === 0);
+                return;
+            }
+
+            if (pendingTokenEdits.step4) {
+                $summaryProgressStatus
+                    .text(`${count.toLocaleString()} / ${maxNewTokens} summary tokens · Edit staged`)
+                    .addClass('is-active')
+                    .removeClass('is-complete is-ready');
+                $summaryGenerateBtn.text('Regenerate from Edit');
+            } else if (isComplete) {
+                $summaryProgressStatus
+                    .text(`${count.toLocaleString()} / ${maxNewTokens} summary tokens · Complete`)
+                    .addClass('is-complete')
+                    .removeClass('is-active is-ready');
+                $summaryGenerateBtn.text('Regenerate Summary');
+            } else if (count > 0) {
+                const suffix = statusNote === 'stopped' ? ' · Stopped' : '';
+                const hint = isStep5Ready ? '' : ` (${REVERSE_SUMMARY_MIN_TOKENS}+ for Step 5)`;
+                $summaryProgressStatus
+                    .text(`${count.toLocaleString()} / ${maxNewTokens} summary tokens${suffix}${hint}`)
+                    .toggleClass('is-ready', isStep5Ready)
+                    .removeClass('is-complete is-active');
+                $summaryGenerateBtn.text('Continue Summary');
+            } else {
+                $summaryProgressStatus
+                    .text(`0 / ${maxNewTokens} summary tokens (${REVERSE_SUMMARY_MIN_TOKENS}+ for Step 5)`)
+                    .removeClass('is-complete is-active is-ready');
+                $summaryGenerateBtn.text('Generate Summary');
+            }
+
+            $copySummaryBtn.prop('disabled', count === 0);
+        }
+
+        function resetSummaryState() {
+            summarySourceTokenCount = 0;
+            summaryClippedStoryTokens = [];
+            summaryPromptTokens = [];
+            summaryGeneratedTokens = [];
+            pendingTokenEdits.step4 = null;
+            step4SourceRevision = -1;
+            $summaryContextDisplay.empty();
+            $summaryContextStats.text('');
+            $summaryClipNote.addClass('hidden').text('');
+            $summaryLoader.addClass('hidden');
+            $summaryGenerateBtn.removeClass('is-stopping').prop('disabled', false).text('Generate Summary');
+            if (copySummaryResetTimeout) {
+                clearTimeout(copySummaryResetTimeout);
+                copySummaryResetTimeout = null;
+            }
+            $copySummaryBtn.text('Copy Summary').removeClass('is-copied').prop('disabled', true);
+            renderSummaryOutput(false);
+            updateSummaryControls();
+        }
+
+        async function openSummarizeStep() {
+            hideTokenTooltip();
+            if (isPreparingSummary) return;
+            if (currentInferenceConfig.type !== 'free-inference') return;
+            if (generatedTokens.length < SUMMARIZE_MIN_TOKENS && !hasPreservedStep4Summary()) {
+                return;
+            }
+
+            isPreparingSummary = true;
+            try {
+                if (isGenerating) {
+                    $summarizeBtnLabel.text('Stopping...');
+                    $summarizeBtn.prop('disabled', true);
+                    $generateBtn.prop('disabled', true);
+                    await stopActiveStep3Generation();
+                }
+
+                // If Step 4 already holds an up-to-date summary for this Step 3 story,
+                // preserve it (and any up-to-date Step 5 story) instead of rebuilding.
+                if (hasPreservedStep4Summary()) {
+                    $inferenceSection.addClass('hidden');
+                    $reverseSummarySection.addClass('hidden');
+                    $summarizeSection.removeClass('hidden');
+                    updateSummaryControls();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    return;
+                }
+
+                if (generatedTokens.length < SUMMARIZE_MIN_TOKENS) {
+                    return;
+                }
+
+                const storyTokens = generatedTokens.map(t => t.value);
+                const built = buildSummaryPromptFromGeneratedStory(storyTokens);
+
+                resetSummaryState();
+                resetReverseSummaryState();
+                summarySourceTokenCount = built.sourceTokenCount;
+                summaryClippedStoryTokens = built.clippedStoryTokens;
+                summaryPromptTokens = built.promptTokens;
+                step4SourceRevision = step3Revision;
+                step4Revision++;
+
+                renderSummaryContext();
+                renderSummaryOutput(false);
+                updateSummaryControls();
+
+                $inferenceSection.addClass('hidden');
+                $reverseSummarySection.addClass('hidden');
+                $summarizeSection.removeClass('hidden');
+                $summaryContextDisplay.scrollTop(0);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } finally {
+                isPreparingSummary = false;
+                updateSummarizeButtonState();
+            }
+        }
+
+        async function runSummaryInference() {
+            const maxNewTokens = getSummaryMaxNewTokens();
+            if (maxNewTokens <= 0) {
+                throw new Error('Summary prompt leaves no room to generate new tokens.');
+            }
+
+            const seedTokens = summaryGeneratedTokens.length > 0
+                ? [...summaryPromptTokens, ...summaryGeneratedTokens.map(t => t.value)].slice(0, SEQUENCE_LENGTH)
+                : summaryPromptTokens.slice(0, SEQUENCE_LENGTH);
+
+            // Passing the full [ su> ... ]\n\n prompt prefills all tokens prior to the final "\n"
+            // and starts decoding at that last instruct token (the training leftStartIndex),
+            // replicating the Summary dropdown workflow. Async chunked prefill preserves the
+            // cache even if stopped before reaching the decode point.
+            const prefillResult =
+                typeof lmNetwork.prepareGeneration === 'function'
+                    ? await lmNetwork.prepareGeneration(seedTokens, {
+                          shouldStop: () => shouldStopSummaryGeneration,
+                          onPrefillProgress: (done, total) => {
+                              if (total > 32 && done < total) {
+                                  $summaryProgressStatus
+                                      .text(`Rebuilding cache: ${done.toLocaleString()} / ${total.toLocaleString()} tokens`)
+                                      .addClass('is-active')
+                                      .removeClass('is-ready is-complete');
+                              }
+                          },
+                      })
+                    : { contextLength: lmNetwork.beginGeneration(seedTokens), stopped: false };
+            if (prefillResult.stopped) {
+                renderSummaryOutput(false);
+                return;
+            }
+
+            const contextLength = prefillResult.contextLength;
+            console.log(
+                `Summary fast K/V decode starting at index ${contextLength - 1} ` +
+                `(auto-stopping at ${maxNewTokens} new tokens; ${summaryGeneratedTokens.length} generated so far).`
+            );
+
+            while (lmNetwork.hasMoreTokens() && summaryGeneratedTokens.length < maxNewTokens) {
+                if (shouldStopSummaryGeneration) {
+                    console.log('Summary generation stopped by user.');
+                    break;
+                }
+
+                if (typeof lmNetwork.setTopK === 'function') {
+                    lmNetwork.setTopK(selectedTopK);
+                }
+
+                const remaining = maxNewTokens - summaryGeneratedTokens.length;
+                const batchSize = Math.min(FAST_READBACK_BATCH_SIZE, remaining);
+                const { tokenIndices: newTokenIndices, topKByToken } =
+                    typeof lmNetwork.generateTokenBatchDetailed === 'function'
+                        ? await lmNetwork.generateTokenBatchDetailed(batchSize)
+                        : { tokenIndices: await lmNetwork.generateTokenBatch(batchSize), topKByToken: null };
+                if (!newTokenIndices || newTokenIndices.length === 0) {
+                    break;
+                }
+
+                for (let i = 0; i < newTokenIndices.length; i++) {
+                    const tokenIndex = newTokenIndices[i];
+                    const predictedToken = globalThis.vocab[tokenIndex];
+                    if (predictedToken === undefined) {
+                        throw new Error(`GPU returned invalid vocabulary index ${tokenIndex}.`);
+                    }
+                    summaryGeneratedTokens.push({
+                        value: predictedToken,
+                        topPredictions: topKByToken ? formatTopPredictionsFromIndices(topKByToken[i]) : [],
+                    });
+                    if (summaryGeneratedTokens.length >= maxNewTokens) {
+                        break;
+                    }
+                }
+
+                // New summary tokens invalidate any previously generated Step 5 story.
+                invalidateDownstreamFromStep4();
+                renderSummaryOutput(true);
+                updateSummaryControls();
+            }
+
+            renderSummaryOutput(false);
+            console.log(`Summary generation complete (${summaryGeneratedTokens.length} tokens).`);
+        }
+
+        $summarizeBtn.on('click', openSummarizeStep);
+
+        $summaryGenerateBtn.on('click', async function() {
+            if (isSummaryGenerating) {
+                shouldStopSummaryGeneration = true;
+                $summaryGenerateBtn.text('Stopping...').prop('disabled', true);
+                return;
+            }
+
+            if (!modelLoadingComplete) {
+                alert('Please wait for the model to finish loading.');
+                return;
+            }
+
+            if (!summaryPromptTokens.length) {
+                return;
+            }
+
+            if (isGenerating) {
+                await stopActiveStep3Generation();
+            }
+            if (isReverseGenerating) {
+                await stopActiveReverseGeneration();
+            }
+
+            hideTokenTooltip();
+            const committedEdit = commitPendingTokenEdit('step4');
+
+            const maxNewTokens = getSummaryMaxNewTokens();
+            if (!committedEdit && summaryGeneratedTokens.length >= maxNewTokens) {
+                summaryGeneratedTokens = [];
+                invalidateDownstreamFromStep4();
+            }
+
+            isSummaryGenerating = true;
+            shouldStopSummaryGeneration = false;
+            $summaryLoader.removeClass('hidden');
+            $summaryGenerateBtn
+                .prop('disabled', false)
+                .addClass('is-stopping')
+                .text('Stop Generation');
+
+            if (summaryGeneratedTokens.length === 0) {
+                $summaryOutputArea.removeClass('is-placeholder').text('Generating summary...');
+            } else {
+                renderSummaryOutput(true);
+            }
+            updateSummaryControls();
+
+            let resolveSummary;
+            activeSummaryGenerationPromise = new Promise((resolve) => { resolveSummary = resolve; });
+            let stoppedByUser = false;
+
+            try {
+                await runSummaryInference();
+                stoppedByUser = shouldStopSummaryGeneration;
+            } catch (error) {
+                $summaryOutputArea
+                    .removeClass('is-placeholder')
+                    .text('An error occurred while generating the summary. Check the console.');
+                console.error('Summary Inference Error:', error);
+            } finally {
+                isSummaryGenerating = false;
+                shouldStopSummaryGeneration = false;
+                activeSummaryGenerationPromise = null;
+                $summaryLoader.addClass('hidden');
+                $summaryGenerateBtn.removeClass('is-stopping').prop('disabled', false);
+                updateSummaryControls(stoppedByUser ? 'stopped' : null);
+                resolveSummary();
+            }
+        });
+
+        async function navigateToStep3() {
+            hideTokenTooltip();
+            await stopActiveSummaryGeneration();
+            await stopActiveReverseGeneration();
+            $summarizeSection.addClass('hidden');
+            $reverseSummarySection.addClass('hidden');
+            $inferenceSection.removeClass('hidden');
+            updateStep3GenerateLabel();
+            updateSummarizeButtonState();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function navigateToPreservedStep4() {
+            hideTokenTooltip();
+            await stopActiveStep3Generation();
+            await stopActiveReverseGeneration();
+            if (!hasPreservedStep4Summary()) {
+                updateSummarizeButtonState();
+                return;
+            }
+            $inferenceSection.addClass('hidden');
+            $reverseSummarySection.addClass('hidden');
+            $summarizeSection.removeClass('hidden');
+            updateSummaryControls();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function navigateToPreservedStep5() {
+            hideTokenTooltip();
+            await stopActiveStep3Generation();
+            await stopActiveSummaryGeneration();
+            if (!hasPreservedStep5Story()) {
+                updateSummarizeButtonState();
+                updateSummaryControls();
+                return;
+            }
+            $inferenceSection.addClass('hidden');
+            $summarizeSection.addClass('hidden');
+            $reverseSummarySection.removeClass('hidden');
+            updateReverseControls();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        $backToGenerateLink.on('click', navigateToStep3);
+        $step5ToStep3Link.on('click', navigateToStep3);
+        $step3ToStep4Link.on('click', navigateToPreservedStep4);
+        $step3ToStep5Link.on('click', navigateToPreservedStep5);
+        $step4ToStep5Link.on('click', navigateToPreservedStep5);
+
+        // --- Step 5: Write from Summary ---
+        function getReverseMaxNewTokens() {
+            if (!reversePromptTokens.length) return 0;
+            return Math.max(0, SEQUENCE_LENGTH - reversePromptTokens.length + 1);
+        }
+
+        function buildReverseSummaryPrompt(summaryTokens) {
+            const maxContextContentTokens = Math.max(
+                1,
+                SEQUENCE_LENGTH - REVERSE_SUMMARY_INSTRUCT_HEAD.length - REVERSE_SUMMARY_INSTRUCT_TAIL.length - 1
+            );
+            const maxSummaryTokens = Math.min(REVERSE_SUMMARY_MAX_TOKENS, maxContextContentTokens);
+            const clippedSummaryTokens = summaryTokens.slice(0, maxSummaryTokens);
+            const promptTokens = [
+                ...REVERSE_SUMMARY_INSTRUCT_HEAD,
+                ...clippedSummaryTokens,
+                ...REVERSE_SUMMARY_INSTRUCT_TAIL,
+            ];
+            return {
+                sourceTokenCount: summaryTokens.length,
+                clippedSummaryTokens,
+                promptTokens,
+            };
+        }
+
+        function renderReverseContext() {
+            $reverseContextDisplay.empty();
+            const $openTag = $('<span>')
+                .addClass('summary-instruct-token')
+                .text('[ r su>');
+            const summaryText = document.createTextNode(' ' + reverseClippedSummaryTokens.join(''));
+            const $closeTag = $('<span>')
+                .addClass('summary-instruct-token')
+                .text(']');
+            const trailingNewlines = document.createTextNode('\n\n');
+            $reverseContextDisplay.append($openTag, summaryText, $closeTag, trailingNewlines);
+
+            $reverseContextStats.text(
+                `${reverseClippedSummaryTokens.length.toLocaleString()} summary tokens · ${reversePromptTokens.length.toLocaleString()} prompt tokens`
+            );
+
+            if (reverseSourceTokenCount > reverseClippedSummaryTokens.length) {
+                $reverseClipNote
+                    .text(
+                        `Clipped to first ${reverseClippedSummaryTokens.length.toLocaleString()} of ${reverseSourceTokenCount.toLocaleString()} summary tokens`
+                    )
+                    .removeClass('hidden');
+            } else {
+                $reverseClipNote.addClass('hidden').text('');
+            }
+        }
+
+        function renderReverseOutput(isStreaming) {
+            $reverseOutputArea.empty();
+            if (!reverseGeneratedTokens.length) {
+                $reverseOutputArea
+                    .addClass('is-placeholder')
+                    .text('Click "Generate Story" to write a new story from the summary above.');
+                return;
+            }
+
+            $reverseOutputArea.removeClass('is-placeholder');
+            renderInteractiveTokenList($reverseOutputArea, 'step5', reverseGeneratedTokens, isStreaming);
+            if (isStreaming) {
+                $reverseOutputArea.append($('<span>').addClass('summary-cursor').attr('aria-hidden', 'true'));
+            }
+        }
+
+        function updateReverseControls(statusNote = null) {
+            updateForwardNavLinks();
+
+            const count = reverseGeneratedTokens.length;
+            const maxNewTokens = getReverseMaxNewTokens();
+            const isComplete = maxNewTokens > 0 && count >= maxNewTokens;
+
+            if (isReverseGenerating) {
+                $reverseProgressStatus
+                    .text(`${count.toLocaleString()} tokens generated`)
+                    .addClass('is-active')
+                    .removeClass('is-complete');
+                $copyReverseStoryBtn.prop('disabled', count === 0);
+                return;
+            }
+
+            if (pendingTokenEdits.step5) {
+                $reverseProgressStatus
+                    .text(`${count.toLocaleString()} tokens generated · Edit staged`)
+                    .addClass('is-active')
+                    .removeClass('is-complete');
+                $reverseGenerateBtn.text('Regenerate from Edit');
+            } else if (isComplete) {
+                $reverseProgressStatus
+                    .text(`${count.toLocaleString()} tokens generated · Complete`)
+                    .addClass('is-complete')
+                    .removeClass('is-active');
+                $reverseGenerateBtn.text('Regenerate Story');
+            } else if (count > 0) {
+                const suffix = statusNote === 'stopped' ? ' · Stopped' : '';
+                $reverseProgressStatus
+                    .text(`${count.toLocaleString()} tokens generated${suffix}`)
+                    .removeClass('is-complete is-active');
+                $reverseGenerateBtn.text('Continue Story');
+            } else {
+                $reverseProgressStatus
+                    .text('0 tokens generated')
+                    .removeClass('is-complete is-active');
+                $reverseGenerateBtn.text('Generate Story');
+            }
+
+            $copyReverseStoryBtn.prop('disabled', count === 0);
+        }
+
+        function resetReverseSummaryState() {
+            reverseSourceTokenCount = 0;
+            reverseClippedSummaryTokens = [];
+            reversePromptTokens = [];
+            reverseGeneratedTokens = [];
+            pendingTokenEdits.step5 = null;
+            step5SourceRevision = -1;
+            $reverseContextDisplay.empty();
+            $reverseContextStats.text('');
+            $reverseClipNote.addClass('hidden').text('');
+            $reverseLoader.addClass('hidden');
+            $reverseGenerateBtn.removeClass('is-stopping').prop('disabled', false).text('Generate Story');
+            if (copyReverseStoryResetTimeout) {
+                clearTimeout(copyReverseStoryResetTimeout);
+                copyReverseStoryResetTimeout = null;
+            }
+            $copyReverseStoryBtn.text('Copy Story').removeClass('is-copied').prop('disabled', true);
+            renderReverseOutput(false);
+            updateReverseControls();
+        }
+
+        async function openReverseSummaryStep() {
+            hideTokenTooltip();
+            if (isPreparingReverseSummary) return;
+            if (summaryGeneratedTokens.length < REVERSE_SUMMARY_MIN_TOKENS && !hasPreservedStep5Story()) {
+                return;
+            }
+
+            isPreparingReverseSummary = true;
+            try {
+                if (isSummaryGenerating) {
+                    $writeFromSummaryBtnLabel.text('Stopping...');
+                    $writeFromSummaryBtn.prop('disabled', true);
+                    $summaryGenerateBtn.prop('disabled', true);
+                    await stopActiveSummaryGeneration();
+                }
+
+                // If Step 5 already holds an up-to-date story for this Step 4 summary,
+                // return to it intact instead of wiping it.
+                if (hasPreservedStep5Story()) {
+                    $summarizeSection.addClass('hidden');
+                    $inferenceSection.addClass('hidden');
+                    $reverseSummarySection.removeClass('hidden');
+                    updateReverseControls();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    return;
+                }
+
+                if (summaryGeneratedTokens.length < REVERSE_SUMMARY_MIN_TOKENS) {
+                    return;
+                }
+
+                const summaryTokens = summaryGeneratedTokens.map(t => t.value);
+                const built = buildReverseSummaryPrompt(summaryTokens);
+
+                resetReverseSummaryState();
+                reverseSourceTokenCount = built.sourceTokenCount;
+                reverseClippedSummaryTokens = built.clippedSummaryTokens;
+                reversePromptTokens = built.promptTokens;
+                step5SourceRevision = step4Revision;
+
+                renderReverseContext();
+                renderReverseOutput(false);
+                updateReverseControls();
+
+                $summarizeSection.addClass('hidden');
+                $inferenceSection.addClass('hidden');
+                $reverseSummarySection.removeClass('hidden');
+                $reverseContextDisplay.scrollTop(0);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } finally {
+                isPreparingReverseSummary = false;
+                updateSummaryControls();
+            }
+        }
+
+        async function runReverseSummaryInference() {
+            const maxNewTokens = getReverseMaxNewTokens();
+            if (maxNewTokens <= 0) {
+                throw new Error('Reverse summary prompt leaves no room to generate new tokens.');
+            }
+
+            const seedTokens = reverseGeneratedTokens.length > 0
+                ? [...reversePromptTokens, ...reverseGeneratedTokens.map(t => t.value)].slice(0, SEQUENCE_LENGTH)
+                : reversePromptTokens.slice(0, SEQUENCE_LENGTH);
+
+            // Passing the full [ r su> ... ]\n\n prompt prefills all tokens prior to the final "\n"
+            // and starts decoding at that last instruct token (the training leftStartIndex),
+            // replicating the Reverse summary task dropdown workflow.
+            const prefillResult =
+                typeof lmNetwork.prepareGeneration === 'function'
+                    ? await lmNetwork.prepareGeneration(seedTokens, {
+                          shouldStop: () => shouldStopReverseGeneration,
+                          onPrefillProgress: (done, total) => {
+                              if (total > 32 && done < total) {
+                                  $reverseProgressStatus
+                                      .text(`Rebuilding cache: ${done.toLocaleString()} / ${total.toLocaleString()} tokens`)
+                                      .addClass('is-active')
+                                      .removeClass('is-complete');
+                              }
+                          },
+                      })
+                    : { contextLength: lmNetwork.beginGeneration(seedTokens), stopped: false };
+            if (prefillResult.stopped) {
+                renderReverseOutput(false);
+                return;
+            }
+
+            const contextLength = prefillResult.contextLength;
+            console.log(
+                `Reverse summary fast K/V decode starting at index ${contextLength - 1} ` +
+                `(up to ${maxNewTokens} new tokens; ${reverseGeneratedTokens.length} generated so far).`
+            );
+
+            while (lmNetwork.hasMoreTokens() && reverseGeneratedTokens.length < maxNewTokens) {
+                if (shouldStopReverseGeneration) {
+                    console.log('Reverse summary story generation stopped by user.');
+                    break;
+                }
+
+                if (typeof lmNetwork.setTopK === 'function') {
+                    lmNetwork.setTopK(selectedTopK);
+                }
+
+                const remaining = maxNewTokens - reverseGeneratedTokens.length;
+                const batchSize = Math.min(FAST_READBACK_BATCH_SIZE, remaining);
+                const { tokenIndices: newTokenIndices, topKByToken } =
+                    typeof lmNetwork.generateTokenBatchDetailed === 'function'
+                        ? await lmNetwork.generateTokenBatchDetailed(batchSize)
+                        : { tokenIndices: await lmNetwork.generateTokenBatch(batchSize), topKByToken: null };
+                if (!newTokenIndices || newTokenIndices.length === 0) {
+                    break;
+                }
+
+                for (let i = 0; i < newTokenIndices.length; i++) {
+                    const tokenIndex = newTokenIndices[i];
+                    const predictedToken = globalThis.vocab[tokenIndex];
+                    if (predictedToken === undefined) {
+                        throw new Error(`GPU returned invalid vocabulary index ${tokenIndex}.`);
+                    }
+                    reverseGeneratedTokens.push({
+                        value: predictedToken,
+                        topPredictions: topKByToken ? formatTopPredictionsFromIndices(topKByToken[i]) : [],
+                    });
+                    if (reverseGeneratedTokens.length >= maxNewTokens) {
+                        break;
+                    }
+                }
+
+                renderReverseOutput(true);
+                updateReverseControls();
+            }
+
+            renderReverseOutput(false);
+            updateForwardNavLinks();
+            console.log(`Reverse summary story generation complete (${reverseGeneratedTokens.length} tokens).`);
+        }
+
+        $writeFromSummaryBtn.on('click', openReverseSummaryStep);
+
+        $reverseGenerateBtn.on('click', async function() {
+            if (isReverseGenerating) {
+                shouldStopReverseGeneration = true;
+                $reverseGenerateBtn.text('Stopping...').prop('disabled', true);
+                return;
+            }
+
+            if (!modelLoadingComplete) {
+                alert('Please wait for the model to finish loading.');
+                return;
+            }
+
+            if (!reversePromptTokens.length) {
+                return;
+            }
+
+            if (isGenerating) {
+                await stopActiveStep3Generation();
+            }
+            if (isSummaryGenerating) {
+                await stopActiveSummaryGeneration();
+            }
+
+            hideTokenTooltip();
+            const committedEdit = commitPendingTokenEdit('step5');
+
+            const maxNewTokens = getReverseMaxNewTokens();
+            if (!committedEdit && maxNewTokens > 0 && reverseGeneratedTokens.length >= maxNewTokens) {
+                reverseGeneratedTokens = [];
+            }
+
+            isReverseGenerating = true;
+            shouldStopReverseGeneration = false;
+            $reverseLoader.removeClass('hidden');
+            $reverseGenerateBtn
+                .prop('disabled', false)
+                .addClass('is-stopping')
+                .text('Stop Generation');
+
+            if (reverseGeneratedTokens.length === 0) {
+                $reverseOutputArea.removeClass('is-placeholder').text('Generating story...');
+            } else {
+                renderReverseOutput(true);
+            }
+            updateReverseControls();
+
+            let resolveReverse;
+            activeReverseGenerationPromise = new Promise((resolve) => { resolveReverse = resolve; });
+            let stoppedByUser = false;
+
+            try {
+                await runReverseSummaryInference();
+                stoppedByUser = shouldStopReverseGeneration;
+            } catch (error) {
+                $reverseOutputArea
+                    .removeClass('is-placeholder')
+                    .text('An error occurred while generating the story. Check the console.');
+                console.error('Reverse Summary Inference Error:', error);
+            } finally {
+                isReverseGenerating = false;
+                shouldStopReverseGeneration = false;
+                activeReverseGenerationPromise = null;
+                $reverseLoader.addClass('hidden');
+                $reverseGenerateBtn.removeClass('is-stopping').prop('disabled', false);
+                updateReverseControls(stoppedByUser ? 'stopped' : null);
+                resolveReverse();
+            }
+        });
+
+        $backToSummarizeLink.on('click', async function() {
+            hideTokenTooltip();
+            await stopActiveReverseGeneration();
+            $reverseSummarySection.addClass('hidden');
+            $summarizeSection.removeClass('hidden');
+            updateSummaryControls();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        $copyReverseStoryBtn.on('click', async function() {
+            if (!reverseGeneratedTokens.length) return;
+            const storyText = reverseGeneratedTokens.map(t => t.value).join('');
+            try {
+                await navigator.clipboard.writeText(storyText);
+                if (copyReverseStoryResetTimeout) clearTimeout(copyReverseStoryResetTimeout);
+                $copyReverseStoryBtn.text('Copied!').addClass('is-copied');
+                copyReverseStoryResetTimeout = setTimeout(() => {
+                    $copyReverseStoryBtn.text('Copy Story').removeClass('is-copied');
+                    copyReverseStoryResetTimeout = null;
+                }, 1600);
+            } catch (error) {
+                console.error('Failed to copy generated story:', error);
+            }
+        });
+
+        $copyStoryBtn.on('click', async function() {
+            if (!generatedTokens.length) return;
+            let textToCopy;
+            if (isInstructMode) {
+                textToCopy = generatedTokens.map(t => t.value).join('');
+            } else if (currentInferenceConfig.type === 'free-inference') {
+                textToCopy = freeInferenceContextTokens.join('') + generatedTokens.map(t => t.value).join('');
+            } else {
+                textToCopy = [teacherModeFirstToken, ...generatedTokens.map(t => t.value)].filter(Boolean).join(' ');
+            }
+
+            try {
+                await navigator.clipboard.writeText(textToCopy);
+                if (copyStoryResetTimeout) clearTimeout(copyStoryResetTimeout);
+                $copyStoryBtn.text('Copied!').addClass('is-copied');
+                copyStoryResetTimeout = setTimeout(() => {
+                    $copyStoryBtn.text('Copy Story').removeClass('is-copied');
+                    copyStoryResetTimeout = null;
+                }, 1600);
+            } catch (error) {
+                console.error('Failed to copy story:', error);
+            }
+        });
+
+        $copySummaryBtn.on('click', async function() {
+            if (!summaryGeneratedTokens.length) return;
+            const summaryText = summaryGeneratedTokens.map(t => t.value).join('');
+            try {
+                await navigator.clipboard.writeText(summaryText);
+                if (copySummaryResetTimeout) clearTimeout(copySummaryResetTimeout);
+                $copySummaryBtn.text('Copied!').addClass('is-copied');
+                copySummaryResetTimeout = setTimeout(() => {
+                    $copySummaryBtn.text('Copy Summary').removeClass('is-copied');
+                    copySummaryResetTimeout = null;
+                }, 1600);
+            } catch (error) {
+                console.error('Failed to copy summary:', error);
+            }
+        });
+
+        // Handle "Start Over" (shared by Step 3, Step 4, and Step 5)
+        async function resetFlowToStart(e) {
+            if (e) e.preventDefault();
+            await stopActiveStep3Generation();
+            await stopActiveSummaryGeneration();
+            await stopActiveReverseGeneration();
+
             fullStoryText = '';
             fullStoryTokens = [];
             currentStoryId = null;
@@ -3180,9 +5124,19 @@
             generatedTokens = [];
             freeInferenceContextTokens = [];
             freeInferenceNumContextTokens = 0;
+            pendingTokenEdits.step3 = null;
+            hideTokenTooltip();
+            step3Revision++;
+            invalidateLiveGpuCache();
+            resetSummaryState();
+            resetReverseSummaryState();
+            updateStep3GenerateLabel();
+            updateSummarizeButtonState();
             
             // Reset UI to initial state
             $inferenceSection.addClass('hidden');
+            $summarizeSection.addClass('hidden');
+            $reverseSummarySection.addClass('hidden');
             $modeSelectionSection.addClass('hidden');
             $percentageSelector.addClass('hidden');
             $percentageSelect.val('');
@@ -3193,8 +5147,7 @@
             // rather than restoring the legacy story-loading UI.
             if (isInstructMode) {
                 isInstructMode = false;
-                $('#task-choice-section').removeClass('hidden');
-                showTaskControls();
+                showStep1Section();
                 return;
             }
 
@@ -3220,7 +5173,11 @@
                 loadStory(randomId);
             });
             $('#load-story-btn').on('click', () => loadStory(parseInt($('#story-id-input').val(), 10)));
-        });
+        }
+
+        $resetFlowBtn.on('click', resetFlowToStart);
+        $summaryResetFlowBtn.on('click', resetFlowToStart);
+        $reverseResetFlowBtn.on('click', resetFlowToStart);
 
         // --- Initial Page Load ---
         function populatePercentageDropdown() {

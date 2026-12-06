@@ -998,8 +998,235 @@ globalThis.LmNetwork = function () {
 		}			
 		`
 
+		// 2-stage parallel top-5 + online-softmax shaders (used when topK is 2..5; topK = 1 stays on
+		// vocab_scores_max_shader untouched). Stage 1 launches 64 workgroups x 64 threads (4,096 threads)
+		// with coalesced reads across the vocabulary; Stage 2 reduces the 64 block summaries in 1 workgroup
+		// of 64 threads, writes top-1 into indices[pos + 1] and packs [idx0..4, bitcast<u32>(prob0..4)].
+		const vocab_scores_topk_stage1_shader = `
+			@group(0) @binding(0) var<storage, read> vocabScores: array<f32>;
+			@group(0) @binding(1) var<storage, read_write> partialVals: array<f32>;
+			@group(0) @binding(2) var<storage, read_write> partialIdxs: array<u32>;
+			@group(0) @binding(3) var<storage, read_write> partialStats: array<f32>;
+
+			var<workgroup> wgVals: array<f32, 320>;
+			var<workgroup> wgIdxs: array<u32, 320>;
+			var<workgroup> wgMax: array<f32, 64>;
+			var<workgroup> wgSumExp: array<f32, 64>;
+
+			@compute @workgroup_size(64)
+			fn main(
+				@builtin(workgroup_id) workgroupId: vec3<u32>,
+				@builtin(local_invocation_index) tId: u32
+			) {
+				let NEG_INF: f32 = -3.4028234e+38f;
+				var v0: f32 = NEG_INF; var i0: u32 = 0u;
+				var v1: f32 = NEG_INF; var i1: u32 = 0u;
+				var v2: f32 = NEG_INF; var i2: u32 = 0u;
+				var v3: f32 = NEG_INF; var i3: u32 = 0u;
+				var v4: f32 = NEG_INF; var i4: u32 = 0u;
+
+				var localMax: f32 = NEG_INF;
+				var localSumExp: f32 = 0.0f;
+
+				let gid: u32 = workgroupId.x * 64u + tId;
+				for (var idx: u32 = gid; idx < ${vocabSize}u; idx = idx + 4096u) {
+					let x: f32 = vocabScores[idx];
+
+					if (localSumExp == 0.0f) {
+						localMax = x;
+						localSumExp = 1.0f;
+					} else if (x > localMax) {
+						localSumExp = localSumExp * exp(localMax - x) + 1.0f;
+						localMax = x;
+					} else {
+						localSumExp = localSumExp + exp(x - localMax);
+					}
+
+					if (x > v4) {
+						if (x > v0) {
+							v4 = v3; i4 = i3;
+							v3 = v2; i3 = i2;
+							v2 = v1; i2 = i1;
+							v1 = v0; i1 = i0;
+							v0 = x;  i0 = idx;
+						} else if (x > v1) {
+							v4 = v3; i4 = i3;
+							v3 = v2; i3 = i2;
+							v2 = v1; i2 = i1;
+							v1 = x;  i1 = idx;
+						} else if (x > v2) {
+							v4 = v3; i4 = i3;
+							v3 = v2; i3 = i2;
+							v2 = x;  i2 = idx;
+						} else if (x > v3) {
+							v4 = v3; i4 = i3;
+							v3 = x;  i3 = idx;
+						} else {
+							v4 = x;  i4 = idx;
+						}
+					}
+				}
+
+				let base: u32 = tId * 5u;
+				wgVals[base]      = v0; wgIdxs[base]      = i0;
+				wgVals[base + 1u] = v1; wgIdxs[base + 1u] = i1;
+				wgVals[base + 2u] = v2; wgIdxs[base + 2u] = i2;
+				wgVals[base + 3u] = v3; wgIdxs[base + 3u] = i3;
+				wgVals[base + 4u] = v4; wgIdxs[base + 4u] = i4;
+				wgMax[tId] = localMax;
+				wgSumExp[tId] = localSumExp;
+				workgroupBarrier();
+
+				for (var stride: u32 = 32u; stride > 0u; stride = stride >> 1u) {
+					if (tId < stride) {
+						let other: u32 = tId + stride;
+						let aBase: u32 = tId * 5u;
+						let bBase: u32 = other * 5u;
+						var pa: u32 = 0u;
+						var pb: u32 = 0u;
+						var outV: array<f32, 5>;
+						var outI: array<u32, 5>;
+						for (var k: u32 = 0u; k < 5u; k = k + 1u) {
+							let va: f32 = wgVals[aBase + pa];
+							let vb: f32 = wgVals[bBase + pb];
+							let ia: u32 = wgIdxs[aBase + pa];
+							let ib: u32 = wgIdxs[bBase + pb];
+							if (va > vb || (va == vb && ia <= ib)) {
+								outV[k] = va;
+								outI[k] = ia;
+								pa = pa + 1u;
+							} else {
+								outV[k] = vb;
+								outI[k] = ib;
+								pb = pb + 1u;
+							}
+						}
+						for (var k: u32 = 0u; k < 5u; k = k + 1u) {
+							wgVals[aBase + k] = outV[k];
+							wgIdxs[aBase + k] = outI[k];
+						}
+
+						let sA: f32 = wgSumExp[tId];
+						let sB: f32 = wgSumExp[other];
+						if (sA == 0.0f) {
+							wgMax[tId] = wgMax[other];
+							wgSumExp[tId] = sB;
+						} else if (sB > 0.0f) {
+							let mA: f32 = wgMax[tId];
+							let mB: f32 = wgMax[other];
+							let m: f32 = max(mA, mB);
+							wgMax[tId] = m;
+							wgSumExp[tId] = sA * exp(mA - m) + sB * exp(mB - m);
+						}
+					}
+					workgroupBarrier();
+				}
+
+				if (tId == 0u) {
+					let bOut: u32 = workgroupId.x * 5u;
+					for (var k: u32 = 0u; k < 5u; k = k + 1u) {
+						partialVals[bOut + k] = wgVals[k];
+						partialIdxs[bOut + k] = wgIdxs[k];
+					}
+					partialStats[workgroupId.x * 2u] = wgMax[0];
+					partialStats[workgroupId.x * 2u + 1u] = wgSumExp[0];
+				}
+			}
+		`;
+
+		const vocab_scores_topk_stage2_shader = `
+			@group(0) @binding(0) var<storage, read> partialVals: array<f32>;
+			@group(0) @binding(1) var<storage, read> partialIdxs: array<u32>;
+			@group(0) @binding(2) var<storage, read> partialStats: array<f32>;
+			@group(0) @binding(3) var<storage, read> rightEndIndexArr: array<u32>;
+			@group(0) @binding(4) var<storage, read_write> indices: array<u32>;
+			@group(0) @binding(5) var<storage, read_write> topKOut: array<u32>;
+
+			var<workgroup> wgVals: array<f32, 320>;
+			var<workgroup> wgIdxs: array<u32, 320>;
+			var<workgroup> wgMax: array<f32, 64>;
+			var<workgroup> wgSumExp: array<f32, 64>;
+
+			@compute @workgroup_size(64)
+			fn main(@builtin(local_invocation_index) tId: u32) {
+				let base: u32 = tId * 5u;
+				for (var k: u32 = 0u; k < 5u; k = k + 1u) {
+					wgVals[base + k] = partialVals[base + k];
+					wgIdxs[base + k] = partialIdxs[base + k];
+				}
+				wgMax[tId] = partialStats[tId * 2u];
+				wgSumExp[tId] = partialStats[tId * 2u + 1u];
+				workgroupBarrier();
+
+				for (var stride: u32 = 32u; stride > 0u; stride = stride >> 1u) {
+					if (tId < stride) {
+						let other: u32 = tId + stride;
+						let aBase: u32 = tId * 5u;
+						let bBase: u32 = other * 5u;
+						var pa: u32 = 0u;
+						var pb: u32 = 0u;
+						var outV: array<f32, 5>;
+						var outI: array<u32, 5>;
+						for (var k: u32 = 0u; k < 5u; k = k + 1u) {
+							let va: f32 = wgVals[aBase + pa];
+							let vb: f32 = wgVals[bBase + pb];
+							let ia: u32 = wgIdxs[aBase + pa];
+							let ib: u32 = wgIdxs[bBase + pb];
+							if (va > vb || (va == vb && ia <= ib)) {
+								outV[k] = va;
+								outI[k] = ia;
+								pa = pa + 1u;
+							} else {
+								outV[k] = vb;
+								outI[k] = ib;
+								pb = pb + 1u;
+							}
+						}
+						for (var k: u32 = 0u; k < 5u; k = k + 1u) {
+							wgVals[aBase + k] = outV[k];
+							wgIdxs[aBase + k] = outI[k];
+						}
+
+						let sA: f32 = wgSumExp[tId];
+						let sB: f32 = wgSumExp[other];
+						if (sA == 0.0f) {
+							wgMax[tId] = wgMax[other];
+							wgSumExp[tId] = sB;
+						} else if (sB > 0.0f) {
+							let mA: f32 = wgMax[tId];
+							let mB: f32 = wgMax[other];
+							let m: f32 = max(mA, mB);
+							wgMax[tId] = m;
+							wgSumExp[tId] = sA * exp(mA - m) + sB * exp(mB - m);
+						}
+					}
+					workgroupBarrier();
+				}
+
+				if (tId == 0u) {
+					let nextSlot: u32 = rightEndIndexArr[0] + 1u;
+					indices[nextSlot] = wgIdxs[0];
+
+					let gMax: f32 = wgMax[0];
+					let invSum: f32 = select(0.0f, 1.0f / wgSumExp[0], wgSumExp[0] > 0.0f);
+					let outBase: u32 = nextSlot * 10u;
+					for (var k: u32 = 0u; k < 5u; k = k + 1u) {
+						let valid: bool = k < ${vocabSize}u;
+						let tokIdx: u32 = select(0u, wgIdxs[k], valid);
+						let prob: f32 = select(0.0f, exp(wgVals[k] - gMax) * invSum, valid);
+						topKOut[outBase + k] = tokIdx;
+						topKOut[outBase + 5u + k] = bitcast<u32>(prob);
+					}
+				}
+			}
+		`;
+
 		this.selectNextToken_WEBGPU = function(vocabScores) {
 			return executeFastVocabMax(this, vocabScores.buffer, vocab_scores_max_shader);
+		};
+
+		this.selectTopKTokens_WEBGPU = function(vocabScores) {
+			return executeFastVocabTopK(this, vocabScores.buffer, vocab_scores_topk_stage1_shader, vocab_scores_topk_stage2_shader);
 		};
 
 		this.setNewValuesKeys_WEBGPU = function(newTokenValues, newTokenKeys, tIndex) {
@@ -1373,8 +1600,22 @@ globalThis.LmNetwork = function () {
 	this.vocabSize = this.tokenEmbeddings.length;
 	const vocabSize = this.vocabSize;
 
+	this.nextInferenceIndex = undefined;
+	this.activeTokenIndices = null;
+	this.activeTokenCount = 0;
+	this.topK = 1; // 1 = fastest argmax shader; 2..5 = parallel GPU top-5 post-softmax shader
+
+	this.setTopK = (k) => {
+		const parsed = Math.floor(Number(k));
+		this.topK = Number.isFinite(parsed) ? Math.max(1, Math.min(5, parsed)) : 1;
+		return this.topK;
+	}
+
 	this.setupInference = (sequenceLength) => {
 		L = sequenceLength;
+		this.nextInferenceIndex = undefined;
+		this.activeTokenIndices = null;
+		this.activeTokenCount = 0;
 		this.setShaders();
 		this.setTransformers();
 
@@ -1388,7 +1629,13 @@ globalThis.LmNetwork = function () {
 		});
 	}
 
-	this.encodeTokenBatch = (firstIndex, tokenCount, selectNextToken) => {
+	this.invalidateLiveGenerationState = () => {
+		this.nextInferenceIndex = undefined;
+		this.activeTokenIndices = null;
+		this.activeTokenCount = 0;
+	}
+
+	this.encodeTokenBatch = (firstIndex, tokenCount, selectNextToken, topK = 1) => {
 		if (tokenCount <= 0) {
 			return;
 		}
@@ -1399,63 +1646,272 @@ globalThis.LmNetwork = function () {
 		for (let tokenOffset = 0; tokenOffset < tokenCount; tokenOffset++) {
 			globalThis.setFastInferencePosition(this, firstIndex + tokenOffset);
 			this.inputTokenEmbeddings = this.setInputTokenEmbeddings_WEBGPU(this.tokenEmbeddings);
-			this.transformToGetNextToken(selectNextToken);
+			this.transformToGetNextToken(selectNextToken, topK);
 		}
 
 		globalThis.passEncoder.end();
 		this.webgpuDevice.queue.submit([globalThis.commandEncoder.finish()]);
 	}
 
-	this.beginGeneration = (queryArr) => {
+	this.beginGeneration = (queryArr, options = {}) => {
 		if (!Array.isArray(queryArr) || queryArr.length === 0) {
 			throw new Error('Fast inference requires at least one context token.');
 		}
 
 		const contextLength = Math.min(queryArr.length, L);
-		const tokenIndices = new Uint32Array(L + 1);
+		const requestedIndices = new Uint32Array(contextLength);
 		for (let tokenIndex = 0; tokenIndex < contextLength; tokenIndex++) {
 			const vocabIndex = this.tokenValsRecord[queryArr[tokenIndex]];
 			if (vocabIndex === undefined) {
 				throw new Error(`Context token at position ${tokenIndex} is not in the vocabulary.`);
 			}
-			tokenIndices[tokenIndex] = vocabIndex;
+			requestedIndices[tokenIndex] = vocabIndex;
 		}
+
+		const targetPrefillCount = contextLength - 1;
+		const forceReset = Boolean(options && options.forceReset);
+
+		// Reuse live GPU caches (K/V caches, linear-attention S states, and short-conv
+		// V/K/Q windows) whenever the already-encoded prefix [0 .. encodedCount - 1]
+		// matches the requested sequence and hasn't been truncated or edited.
+		const encodedCount = Number.isInteger(this.nextInferenceIndex) ? this.nextInferenceIndex : -1;
+		let canReuseLiveCache = false;
+		if (
+			!forceReset &&
+			this.activeTokenIndices &&
+			encodedCount >= 0 &&
+			encodedCount <= targetPrefillCount &&
+			this.activeTokenCount >= encodedCount
+		) {
+			canReuseLiveCache = true;
+			for (let i = 0; i < encodedCount; i++) {
+				if (this.activeTokenIndices[i] !== requestedIndices[i]) {
+					canReuseLiveCache = false;
+					break;
+				}
+			}
+		}
+
+		if (canReuseLiveCache) {
+			let tailMatches = this.activeTokenCount >= contextLength;
+			if (tailMatches) {
+				for (let i = encodedCount; i < contextLength; i++) {
+					if (this.activeTokenIndices[i] !== requestedIndices[i]) {
+						tailMatches = false;
+						break;
+					}
+				}
+			}
+
+			if (!tailMatches) {
+				const tailSlice = requestedIndices.subarray(encodedCount, contextLength);
+				globalThis.writeFastTokenIndexSlice(this, encodedCount, tailSlice);
+				this.activeTokenIndices.set(tailSlice, encodedCount);
+			}
+			this.activeTokenCount = contextLength;
+
+			// Encode only any not-yet-cached tokens [encodedCount .. targetPrefillCount - 1].
+			// On a normal stop-and-continue, encodedCount === targetPrefillCount (0 tokens prefilled).
+			const deltaCount = targetPrefillCount - encodedCount;
+			const prefillBatchSize = 16;
+			for (let firstIndex = encodedCount; firstIndex < targetPrefillCount; firstIndex += prefillBatchSize) {
+				this.encodeTokenBatch(firstIndex, Math.min(prefillBatchSize, targetPrefillCount - firstIndex), false);
+			}
+
+			this.nextInferenceIndex = targetPrefillCount;
+			console.log(
+				`Reused live GPU cache (K/V + linear S + short-conv) through position ${encodedCount - 1}; ` +
+				`prefilled ${deltaCount} token(s), resuming at index ${this.nextInferenceIndex}.`
+			);
+			return contextLength;
+		}
+
+		const tokenIndices = new Uint32Array(L + 1);
+		tokenIndices.set(requestedIndices, 0);
 
 		globalThis.initializeFastTokenIndices(this, tokenIndices);
 		globalThis.clearFastLinearAttentionStates(this);
 
-		// Fill K/V cache for every context token except the last. The last context
-		// token is the first input processed by generateTokenBatch().
-		const prefillTokenCount = contextLength - 1;
+		// Fill K/V cache, linear state S, and short-conv windows for every context token
+		// except the last. The last context token is the first input processed by generateTokenBatch().
 		const prefillBatchSize = 16;
-		for (let firstIndex = 0; firstIndex < prefillTokenCount; firstIndex += prefillBatchSize) {
-			this.encodeTokenBatch(firstIndex, Math.min(prefillBatchSize, prefillTokenCount - firstIndex), false);
+		for (let firstIndex = 0; firstIndex < targetPrefillCount; firstIndex += prefillBatchSize) {
+			this.encodeTokenBatch(firstIndex, Math.min(prefillBatchSize, targetPrefillCount - firstIndex), false);
 		}
 
-		this.nextInferenceIndex = contextLength - 1;
+		this.activeTokenIndices = tokenIndices;
+		this.activeTokenCount = contextLength;
+		this.nextInferenceIndex = targetPrefillCount;
 		return contextLength;
+	}
+
+	// Async, stoppable version of beginGeneration(): prefills in chunks and advances
+	// nextInferenceIndex after each completed GPU chunk. Stopping mid-prefill leaves a
+	// valid live cache (K/V + linear state S + short-conv windows) up to nextInferenceIndex,
+	// so resuming later continues from that exact stop point (before, at, or after an edit).
+	this.prepareGeneration = async (queryArr, options = {}) => {
+		if (!Array.isArray(queryArr) || queryArr.length === 0) {
+			throw new Error('Fast inference requires at least one context token.');
+		}
+
+		const contextLength = Math.min(queryArr.length, L);
+		const requestedIndices = new Uint32Array(contextLength);
+		for (let tokenIndex = 0; tokenIndex < contextLength; tokenIndex++) {
+			const vocabIndex = this.tokenValsRecord[queryArr[tokenIndex]];
+			if (vocabIndex === undefined) {
+				throw new Error(`Context token at position ${tokenIndex} is not in the vocabulary.`);
+			}
+			requestedIndices[tokenIndex] = vocabIndex;
+		}
+
+		const targetPrefillCount = contextLength - 1;
+		const forceReset = Boolean(options && options.forceReset);
+		const shouldStop = options && typeof options.shouldStop === 'function' ? options.shouldStop : null;
+		const onPrefillProgress = options && typeof options.onPrefillProgress === 'function' ? options.onPrefillProgress : null;
+		const prefillBatchSize = 16;
+
+		const encodedCount = Number.isInteger(this.nextInferenceIndex) ? this.nextInferenceIndex : -1;
+		let canReuseLiveCache = false;
+		if (
+			!forceReset &&
+			this.activeTokenIndices &&
+			encodedCount >= 0 &&
+			encodedCount <= targetPrefillCount &&
+			this.activeTokenCount >= encodedCount
+		) {
+			canReuseLiveCache = true;
+			for (let i = 0; i < encodedCount; i++) {
+				if (this.activeTokenIndices[i] !== requestedIndices[i]) {
+					canReuseLiveCache = false;
+					break;
+				}
+			}
+		}
+
+		let startPrefillIndex = 0;
+		if (canReuseLiveCache) {
+			let tailMatches = this.activeTokenCount >= contextLength;
+			if (tailMatches) {
+				for (let i = encodedCount; i < contextLength; i++) {
+					if (this.activeTokenIndices[i] !== requestedIndices[i]) {
+						tailMatches = false;
+						break;
+					}
+				}
+			}
+
+			if (!tailMatches) {
+				const tailSlice = requestedIndices.subarray(encodedCount, contextLength);
+				globalThis.writeFastTokenIndexSlice(this, encodedCount, tailSlice);
+				this.activeTokenIndices.set(tailSlice, encodedCount);
+			}
+			this.activeTokenCount = contextLength;
+			startPrefillIndex = encodedCount;
+		} else {
+			// Fresh prefill from index 0: requestedIndices already places any manually replaced
+			// token at its exact slot, and selectNextToken=false keeps that slot intact until
+			// decoding begins at targetPrefillCount.
+			const tokenIndices = new Uint32Array(L + 1);
+			tokenIndices.set(requestedIndices, 0);
+
+			globalThis.initializeFastTokenIndices(this, tokenIndices);
+			globalThis.clearFastLinearAttentionStates(this);
+
+			this.activeTokenIndices = tokenIndices;
+			this.activeTokenCount = contextLength;
+			this.nextInferenceIndex = 0;
+			startPrefillIndex = 0;
+		}
+
+		const totalToPrefill = targetPrefillCount - startPrefillIndex;
+		for (let firstIndex = startPrefillIndex; firstIndex < targetPrefillCount; firstIndex += prefillBatchSize) {
+			if (shouldStop && shouldStop()) {
+				console.log(
+					`Prefill paused at position ${this.nextInferenceIndex} / ${targetPrefillCount}; live cache preserved.`
+				);
+				return {
+					contextLength,
+					stopped: true,
+					prefilled: this.nextInferenceIndex - startPrefillIndex,
+				};
+			}
+
+			const chunkCount = Math.min(prefillBatchSize, targetPrefillCount - firstIndex);
+			this.encodeTokenBatch(firstIndex, chunkCount, false);
+			if (this.webgpuDevice && this.webgpuDevice.queue && typeof this.webgpuDevice.queue.onSubmittedWorkDone === 'function') {
+				await this.webgpuDevice.queue.onSubmittedWorkDone();
+			}
+			this.nextInferenceIndex = firstIndex + chunkCount;
+
+			if (onPrefillProgress) {
+				onPrefillProgress(this.nextInferenceIndex, targetPrefillCount);
+			}
+		}
+
+		this.nextInferenceIndex = targetPrefillCount;
+		if (startPrefillIndex > 0) {
+			console.log(
+				`Reused live GPU cache (K/V + linear S + short-conv) through position ${startPrefillIndex - 1}; ` +
+				`prefilled ${totalToPrefill} token(s), resuming at index ${this.nextInferenceIndex}.`
+			);
+		} else {
+			console.log(`Fresh prefill of ${totalToPrefill} token(s); decoding from index ${this.nextInferenceIndex}.`);
+		}
+		return {
+			contextLength,
+			stopped: false,
+			prefilled: totalToPrefill,
+		};
 	}
 
 	this.hasMoreTokens = () => this.nextInferenceIndex < L;
 
-	this.generateTokenBatch = async (requestedTokenCount = 5) => {
+	this.generateTokenBatchDetailed = async (requestedTokenCount = 5) => {
 		if (!Number.isInteger(this.nextInferenceIndex)) {
 			throw new Error('Call beginGeneration() before generateTokenBatch().');
 		}
 
 		const tokenCount = Math.min(requestedTokenCount, L - this.nextInferenceIndex);
 		if (tokenCount <= 0) {
-			return new Uint32Array();
+			return { tokenIndices: new Uint32Array(), topKByToken: null };
 		}
 
-		const readbackStartIndex = this.nextInferenceIndex + 1;
-		this.encodeTokenBatch(this.nextInferenceIndex, tokenCount, true);
-		this.nextInferenceIndex += tokenCount;
+		const batchTopK = this.topK;
+		const startPosition = this.nextInferenceIndex;
+		const readbackStartIndex = startPosition + 1;
+		this.encodeTokenBatch(startPosition, tokenCount, true, batchTopK);
 
-		return globalThis.readFastTokenIndexRange(this, readbackStartIndex, tokenCount);
+		try {
+			let newTokenIndices;
+			let topKByToken = null;
+			if (batchTopK > 1) {
+				const topKResult = await globalThis.readFastTopKRange(this, readbackStartIndex, tokenCount, batchTopK);
+				newTokenIndices = topKResult.tokenIndices;
+				topKByToken = topKResult.topKByToken;
+			} else {
+				newTokenIndices = await globalThis.readFastTokenIndexRange(this, readbackStartIndex, tokenCount);
+			}
+
+			this.nextInferenceIndex = startPosition + tokenCount;
+			if (this.activeTokenIndices) {
+				for (let i = 0; i < newTokenIndices.length; i++) {
+					this.activeTokenIndices[readbackStartIndex + i] = newTokenIndices[i];
+				}
+				this.activeTokenCount = readbackStartIndex + newTokenIndices.length;
+			}
+			return { tokenIndices: newTokenIndices, topKByToken };
+		} catch (error) {
+			this.invalidateLiveGenerationState();
+			throw error;
+		}
 	}
 
-	this.transformToGetNextToken = (selectNextToken) => {
+	this.generateTokenBatch = async (requestedTokenCount = 5) => {
+		const { tokenIndices } = await this.generateTokenBatchDetailed(requestedTokenCount);
+		return tokenIndices;
+	}
+
+	this.transformToGetNextToken = (selectNextToken, topK = 1) => {
 		let nextTransformerInput = this.inputTokenEmbeddings;
 
 		for (let tIndex = NetworkMeta.numTransformers - 1; tIndex >= 0; tIndex--) {
@@ -1465,7 +1921,11 @@ globalThis.LmNetwork = function () {
 		if (selectNextToken) {
 			const transforStackOutputPostRMS3 = this.transformers[0].RMSNorm(nextTransformerInput, this.rmsGamma3, lmNetwork.preBuffers.rms3Sum, lmNetwork.preBuffers.rms3);
 			const logitScores = this.matMul_vocab_WEBGPU(this.tokenEmbeddings, transforStackOutputPostRMS3);
-			this.selectNextToken_WEBGPU(logitScores);
+			if (topK > 1) {
+				this.selectTopKTokens_WEBGPU(logitScores);
+			} else {
+				this.selectNextToken_WEBGPU(logitScores);
+			}
 		}
 	}
 }
